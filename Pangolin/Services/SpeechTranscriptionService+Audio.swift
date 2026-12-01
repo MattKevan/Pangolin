@@ -202,7 +202,15 @@ extension SpeechTranscriptionService {
                 outStatus.pointee = .endOfStream
                 return nil
             }
-            let buffer = AVAudioPCMBuffer(pcmFormat: inputFile.processingFormat, frameCapacity: bufferCapacity)!
+            let buffer: AVAudioPCMBuffer
+            if let allocated = AVAudioPCMBuffer(pcmFormat: inputFile.processingFormat, frameCapacity: bufferCapacity) {
+                buffer = allocated
+            } else {
+                sourceReadError = TranscriptionError.analysisFailed("Failed to allocate an input buffer.")
+                inputFinished = true
+                outStatus.pointee = .endOfStream
+                return nil
+            }
             do {
                 try inputFile.read(into: buffer, frameCount: bufferCapacity)
             } catch {

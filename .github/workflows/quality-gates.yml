@@ -23,6 +23,26 @@ jobs:
       - name: Run quality gates
         run: ./scripts/quality_gates.sh
 
+  lint:
+    name: Lint
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: brew install swiftlint periphery
+
+      # Errors fail the build; warnings are the ratchet. Today that means
+      # force_unwrapping, force_cast and force_try are hard gates, while the
+      # remaining oversized-file warnings stay advisory.
+      - name: SwiftLint
+        run: swiftlint lint
+
+      # Report only until the unused-declaration count is near zero. Many of
+      # the remaining hits are SwiftUI @State read through a binding.
+      - name: Periphery (report only)
+        run: periphery scan --format github-actions || true
+
   build-macos:
     name: Build (macOS)
     runs-on: macos-latest

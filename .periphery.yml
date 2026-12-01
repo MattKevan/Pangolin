@@ -1,0 +1,16 @@
+# Periphery configuration for the App Store target.
+#
+# The retain flags matter: without them, properties read only by synthesised
+# Equatable/Hashable conformance are reported as "assign-only", and @State
+# properties read only through their $ binding are reported as unused. Those
+# were the bulk of the false positives in the first scan.
+project: Pangolin.xcodeproj
+schemes:
+  - Pangolin
+exclude_tests: true
+retain_public: true
+retain_swift_ui_previews: true
+retain_objc_accessible: true
+retain_equatable_properties: true
+retain_hashable_properties: true
+retain_codable_properties: true

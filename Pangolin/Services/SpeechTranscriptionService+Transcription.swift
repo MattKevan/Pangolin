@@ -292,7 +292,10 @@ extension SpeechTranscriptionService {
                 await analyzer.cancelAndFinishNow()
                 throw TranscriptionError.analysisFailed("Transcription results stalled (timeout).")
             }
-            let result = try await group.next()!
+            guard let result = try await group.next() else {
+                group.cancelAll()
+                throw TranscriptionError.analysisFailed("Transcription results were unavailable.")
+            }
             group.cancelAll()
             return result
         }
@@ -308,7 +311,10 @@ extension SpeechTranscriptionService {
                 await analyzer.cancelAndFinishNow()
                 throw TranscriptionError.analysisFailed("Transcription analysis stalled (timeout).")
             }
-            let result = try await group.next()!
+            guard let result = try await group.next() else {
+                group.cancelAll()
+                throw TranscriptionError.analysisFailed("Transcription analysis produced no result.")
+            }
             group.cancelAll()
             return result
         }

@@ -266,7 +266,12 @@ class ProcessingTask: Identifiable, @preconcurrency Codable {
     // MARK: - Codable Implementation
     
     enum CodingKeys: String, CodingKey {
-        case id, videoID, sourceURLPath, sourceBookmark, remoteURLString, remoteProviderRawValue, originalRemoteURLString, remoteVideoIdentifier, destinationFolderID, libraryID, type, itemName, force, followUpTypes, preferredLocaleIdentifier, targetLocaleIdentifier, summaryCustomPrompt, flashcardsCustomPrompt, flashcardsCount, flashcardsSourceModeRawValue, status, progress, errorMessage, statusMessage
+        case id, videoID, sourceURLPath, sourceBookmark, remoteURLString
+        case remoteProviderRawValue, originalRemoteURLString, remoteVideoIdentifier
+        case destinationFolderID, libraryID, type, itemName, force, followUpTypes
+        case preferredLocaleIdentifier, targetLocaleIdentifier, summaryCustomPrompt
+        case flashcardsCustomPrompt, flashcardsCount, flashcardsSourceModeRawValue
+        case status, progress, errorMessage, statusMessage
         case createdAt, startedAt, completedAt
     }
     

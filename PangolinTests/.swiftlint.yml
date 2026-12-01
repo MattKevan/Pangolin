@@ -1,0 +1,4 @@
+# Test fixtures construct values they immediately unwrap. Keep the app-side
+# force-unwrap gate strict, but do not fail the suite on fixture unwraps.
+disabled_rules:
+  - force_unwrapping
