@@ -203,36 +203,26 @@ final class LibraryManager {
     // MARK: - Public Methods
     
     func save() async {
-        Logger.library.info("LIBRARY: save() called")
-        
         guard let context = self.viewContext else {
-            Logger.library.error("LIBRARY: No viewContext available")
+            Logger.library.error("LIBRARY: No view context to save")
             return
         }
-        
-        Logger.library.info(
-            "LIBRARY: Context changes — inserted: \(context.insertedObjects.count), updated: \(context.updatedObjects.count), deleted: \(context.deletedObjects.count)"
-        )
-        
-        guard context.hasChanges else {
-            Logger.library.info("LIBRARY: No changes to save")
-            return
-        }
-        
+
+        guard context.hasChanges else { return }
+
+        let inserted = context.insertedObjects.count
+        let updated = context.updatedObjects.count
+        let deleted = context.deletedObjects.count
+
         do {
-            Logger.library.info("LIBRARY: Attempting context.save()...")
             try context.save()
-            Logger.library.info("LIBRARY: Save successful!")
-            
-            Logger.library.info("LIBRARY: Verifying save by checking context state...")
-            Logger.library.info("LIBRARY: After save - hasChanges: \(context.hasChanges)")
-            Logger.library.info("LIBRARY: After save - updatedObjects count: \(context.updatedObjects.count)")
-            
+            Logger.library.debug(
+                "LIBRARY: Saved \(inserted) inserted, \(updated) updated, \(deleted) deleted"
+            )
         } catch {
             Logger.library.error("LIBRARY: Save failed: \(error.localizedDescription)")
             self.error = .saveFailed(error)
             context.rollback()
-            Logger.library.info("LIBRARY: Context rolled back")
         }
     }
 

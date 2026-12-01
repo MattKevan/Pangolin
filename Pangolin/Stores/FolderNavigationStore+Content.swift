@@ -33,9 +33,8 @@ extension FolderNavigationStore {
             return
         }
         
-        // 🔍 SELECTION PRESERVATION: Capture current selection before refresh
+        // Capture the current selection before rebuilding content.
         let preservedSelectionID = selectedVideo?.id
-        Logger.navigation.info("STORE: Refreshing content, preserving selection: \(preservedSelectionID?.uuidString ?? "none")")
         
         var newHierarchicalContent: [HierarchicalContentItem] = []
         var newFlatContent: [ContentType] = []
@@ -60,7 +59,7 @@ extension FolderNavigationStore {
         self.hierarchicalContent = newHierarchicalContent
         self.flatContent = applySorting(newFlatContent)
         
-        // 🔍 SELECTION PRESERVATION: Restore selection if it still exists in content
+        // Restore the selection if it still exists in the rebuilt content.
         if let smartCollectionVideos {
             if let preservedID = preservedSelectionID,
                let matchedVideo = smartCollectionVideos.first(where: { $0.id == preservedID }) {
@@ -71,29 +70,19 @@ extension FolderNavigationStore {
                 } else {
                     selectedVideo = matchedVideo
                 }
-                Logger.navigation.info("STORE: Preserved smart-collection selection \(preservedID.uuidString)")
             } else if selectedVideo != nil {
-                Logger.navigation.error("STORE: Clearing selection not present in smart collection")
                 selectedVideo = nil
             }
         } else if let preservedID = preservedSelectionID {
             let stillExists = containsVideo(withID: preservedID, in: newHierarchicalContent)
             
             if stillExists {
-                Logger.navigation.info("STORE: Preserved selection \(preservedID.uuidString) still exists, keeping it")
                 // Keep the current selectedVideo - don't change it
                 return
             } else {
-                Logger.navigation.error("STORE: Preserved selection \(preservedID.uuidString) no longer exists")
+                Logger.navigation.debug("STORE: Selection \(preservedID.uuidString) no longer exists")
                 selectedVideo = nil
             }
-        }
-        
-        // Only select first video if we have no current selection
-        if selectedVideo == nil {
-            Logger.navigation.info("STORE: No selection, leaving empty")
-        } else {
-            Logger.navigation.info("STORE: Keeping existing selection: \(self.selectedVideo?.title ?? "unknown")")
         }
     }
 
@@ -124,7 +113,7 @@ extension FolderNavigationStore {
             .publisher(for: .NSManagedObjectContextDidSave, object: context)
             .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
-                Logger.navigation.info("STORE: Context saved, refreshing content.")
+                Logger.navigation.debug("STORE: Context saved, refreshing content.")
 
                 if let stack = self?.libraryManager.currentCoreDataStack {
                     stack.refreshViewContextIfNeeded()
