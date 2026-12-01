@@ -122,14 +122,6 @@ struct TranscriptionControlsInspectorPane: View {
         return translationLocales.first(where: { $0.identifier == trimmed })
             ?? translationLocales.first(where: { normalizedLanguageCode(for: $0.identifier) == normalizedLanguageCode(for: trimmed) })
     }
-
-    private var preferredTranslationLocaleTitle: String {
-        if let preferredTranslationLocale {
-            return displayName(for: preferredTranslationLocale)
-        }
-        return "System"
-    }
-
     private var canStartTranscription: Bool {
         !isTranscriptionActive
     }

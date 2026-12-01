@@ -86,11 +86,6 @@ class VideoFileManager {
         }
         return progress.reduce(0, +) / Double(progress.count)
     }
-
-    var hasTransferIssues: Bool {
-        failedTransferCount > 0
-    }
-
     func cloudURL(for video: Video) -> URL? {
         guard let relative = canonicalRelativePath(for: video),
               let root = ubiquitousRootURL() else {
@@ -346,20 +341,6 @@ func beginTracking(video: Video) {
         guard let video = fetchVideo(withID: videoID) else { return }
         await retryTransfer(for: video)
     }
-
-    func retryOffload(for video: Video) async {
-        guard let videoID = video.id else { return }
-
-        cancelRetryTask(for: videoID)
-        transferFailures[videoID] = TransferFailureRecord(
-            operation: .offload,
-            message: "Retrying offload",
-            retryCount: 0
-        )
-
-        await retryOperation(.offload, for: video)
-    }
-
     func retryAllFailedTransfers(in library: Library) async {
         let failures = await failedTransferSnapshots(in: library)
         for snapshot in failures {
@@ -423,12 +404,6 @@ func beginTracking(video: Video) {
             scheduleAutoRetry(for: videoID, after: retryDelays[currentRetryCount])
         }
     }
-
-    func clearTransferFailure(for video: Video) {
-        guard let videoID = video.id else { return }
-        dismissTransferIssue(for: videoID)
-    }
-
     func clearAllTransferIssues() {
         for videoID in Array(transferFailures.keys) {
             clearFailure(for: videoID)
@@ -436,15 +411,6 @@ func beginTracking(video: Video) {
 
         transferSnapshots = transferSnapshots.filter { !$0.value.isError }
     }
-
-    func isUploadConfirmed(for video: Video) async -> Bool {
-        guard let url = cloudURL(for: video) else {
-            return false
-        }
-
-        return await Self.isUbiquitousFileUploaded(at: url)
-    }
-
 func cancelDownload(for video: Video) {
         guard let videoID = video.id else { return }
         downloadingVideos.remove(videoID)
@@ -757,12 +723,6 @@ func cancelDownload(for video: Video) {
         transferFailures.removeValue(forKey: videoID)
         cancelRetryTask(for: videoID)
     }
-
-    private func dismissTransferIssue(for videoID: UUID) {
-        clearFailure(for: videoID)
-        transferSnapshots.removeValue(forKey: videoID)
-    }
-
     private func cancelRetryTask(for videoID: UUID) {
         retryTasks[videoID]?.cancel()
         retryTasks.removeValue(forKey: videoID)

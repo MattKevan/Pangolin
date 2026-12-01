@@ -59,11 +59,6 @@ final class LibraryManager {
         try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
-    
-    private func hasDatabase(at url: URL) -> Bool {
-        fileManager.fileExists(atPath: url.appendingPathComponent("Library.sqlite").path)
-    }
-
     private func fetchLibraries(in context: NSManagedObjectContext) throws -> [Library] {
         let request = Library.fetchRequest()
         request.sortDescriptors = [NSSortDescriptor(keyPath: \Library.createdDate, ascending: true)]

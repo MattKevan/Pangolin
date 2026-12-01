@@ -197,12 +197,6 @@ extension Video {
         let status = await VideoFileManager.shared.isVideoFileAccessible(self)
         return status == .local
     }
-    
-    // Get video file status asynchronously
-    func getVideoFileStatus() async -> VideoFileStatus {
-        return await VideoFileManager.shared.isVideoFileAccessible(self)
-    }
-    
     // Get video file URL with iCloud download if needed
     func getAccessibleFileURL(downloadIfNeeded: Bool = true) async throws -> URL {
         return try await VideoFileManager.shared.getVideoFileURL(for: self, downloadIfNeeded: downloadIfNeeded)
@@ -215,11 +209,6 @@ extension Video {
         formatter.zeroFormattingBehavior = .pad
         return formatter.string(from: duration) ?? "00:00"
     }
-    
-    var hasSubtitles: Bool {
-        return (subtitles?.count ?? 0) > 0
-    }
-
     var watchProgress: Double {
         guard duration > 0 else { return 0 }
         let progress = playbackPosition / duration
@@ -400,19 +389,6 @@ extension Library {
     var videoCount: Int {
         return videos?.count ?? 0
     }
-    
-    var totalSize: Int64 {
-        return videos?.reduce(into: 0) { result, video in
-            if let video = video as? Video {
-                result += video.fileSize
-            }
-        } ?? 0
-    }
-    
-    var formattedSize: String {
-        formattedByteCount(totalSize)
-    }
-
     func formattedByteCount(_ byteCount: Int64) -> String {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
@@ -460,22 +436,6 @@ enum SortOption: String, CaseIterable {
     case dateCreatedOldest = "Oldest First"
     case foldersFirst = "Folders First"
 }
-
-enum SubtitleFormat: String, CaseIterable {
-    case srt = "srt"
-    case vtt = "vtt"
-    case ssa = "ssa"
-    case ass = "ass"
-    
-    var displayName: String {
-        switch self {
-        case .srt: return "SubRip (.srt)"
-        case .vtt: return "WebVTT (.vtt)"
-        case .ssa, .ass: return "SubStation Alpha (.ssa/.ass)"
-        }
-    }
-}
-
 enum VideoFormat: String, CaseIterable {
     case mp4 = "mp4"
     case mov = "mov"

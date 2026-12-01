@@ -93,11 +93,6 @@ struct SearchResultRowModel: Identifiable {
     let bestScore: Double
     let citations: [SearchCitation]
     let sourceBadges: [SearchSourceBadge]
-
-    var sourceSortKey: String { bestSource.rawValue }
-    var timeSortKey: Double { bestTimestampStart ?? .greatestFiniteMagnitude }
-    var scoreSortKey: Double { bestScore }
-    var titleSortKey: String { title }
 }
 
 struct SearchAnswerPanelModel {
@@ -144,12 +139,6 @@ struct SearchPresentationData: Sendable {
     let rows: [SearchRowData]
     let answerPanel: SearchAnswerPanelModel?
 }
-
-struct SearchPresentationOutput {
-    let rows: [SearchResultRowModel]
-    let answerPanel: SearchAnswerPanelModel?
-}
-
 struct SearchSeekRequest: Equatable {
     let videoID: UUID
     let seconds: TimeInterval?

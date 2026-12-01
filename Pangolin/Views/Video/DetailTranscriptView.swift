@@ -13,8 +13,6 @@ enum TranscriptFollowPolicy {
     static let bottomMargin: CGFloat = 96
     static let topMargin: CGFloat = 40
     static let suppressionInterval: TimeInterval = 4
-    static let suppressionDuration: Duration = .seconds(4)
-
     static func suppressionDeadline(after inputDate: Date) -> Date {
         inputDate.addingTimeInterval(suppressionInterval)
     }

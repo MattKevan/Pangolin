@@ -334,21 +334,11 @@ class FolderNavigationStore {
 
         selectedSidebarItem = .projects
     }
-
-    func selectAllVideos() {
-        selectedSidebarItem = .smartCollection(.allVideos)
-    }
-
     // MARK: - Navigation
     func navigateToFolder(_ folderID: UUID) {
         navigationPath.append(folderID)
         currentFolderID = folderID
     }
-    func navigateToRoot() {
-        navigationPath = NavigationPath()
-        currentFolderID = selectedTopLevelFolder?.id
-    }
-    
     func selectVideo(_ video: Video) {
         selectedVideo = video
     }
@@ -368,38 +358,6 @@ class FolderNavigationStore {
         guard !selectedProjectVideoIDs.isEmpty else { return }
         selectedProjectVideoIDs = []
         projectSelectionAnchorID = nil
-    }
-
-    func selectProjectVideo(
-        _ video: Video,
-        in orderedVideos: [Video],
-        extendingSelection: Bool,
-        rangeSelecting: Bool
-    ) {
-        guard let videoID = video.id else { return }
-
-        if rangeSelecting,
-           let anchorID = projectSelectionAnchorID ?? selectedProjectVideoIDs.first,
-           let anchorIndex = orderedVideos.firstIndex(where: { $0.id == anchorID }),
-           let selectedIndex = orderedVideos.firstIndex(where: { $0.id == videoID }) {
-            let lowerBound = min(anchorIndex, selectedIndex)
-            let upperBound = max(anchorIndex, selectedIndex)
-            selectedProjectVideoIDs = Set(orderedVideos[lowerBound...upperBound].compactMap(\.id))
-            return
-        }
-
-        if extendingSelection {
-            if selectedProjectVideoIDs.contains(videoID) {
-                selectedProjectVideoIDs.remove(videoID)
-            } else {
-                selectedProjectVideoIDs.insert(videoID)
-            }
-            projectSelectionAnchorID = videoID
-            return
-        }
-
-        selectedProjectVideoIDs = [videoID]
-        projectSelectionAnchorID = videoID
     }
 
     func project(with id: UUID) -> Folder? {

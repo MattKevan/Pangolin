@@ -224,28 +224,6 @@ final class CoreDataStack {
 
     
     // MARK: - Context Operations
-    func saveContext() throws {
-        guard let context = viewContext else {
-            throw CoreDataStackError.containerNotInitialized
-        }
-        
-        guard context.hasChanges else {
-            Logger.coredata.info("STACK: No changes to save")
-            return
-        }
-        
-        Logger.coredata.info("STACK: Saving context with \(context.insertedObjects.count) insertions, \(context.updatedObjects.count) updates, \(context.deletedObjects.count) deletions")
-        
-        do {
-            try context.save()
-            Logger.coredata.info("STACK: Context saved successfully")
-        } catch {
-            Logger.coredata.error("STACK: Save failed: \(error)")
-            context.rollback()
-            throw error
-        }
-    }
-    
     func performBackgroundTask<T: Sendable>(
         _ block: @escaping @Sendable (NSManagedObjectContext) throws -> T
     ) async throws -> T {

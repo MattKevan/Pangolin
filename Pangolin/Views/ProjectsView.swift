@@ -66,15 +66,6 @@ struct ProjectDetailView: View {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .isEmpty
     }
-
-    private var isEditingSelection: Bool {
-        #if os(iOS)
-        return editMode?.wrappedValue.isEditing == true
-        #else
-        return false
-        #endif
-    }
-
     var body: some View {
         @Bindable var store = store
         let baseView = Group {

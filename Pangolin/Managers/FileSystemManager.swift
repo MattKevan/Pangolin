@@ -138,29 +138,6 @@ final class FileSystemManager: Sendable {
         
         return video
     }
-    
-    func importFolder(at folderURL: URL, to library: Library, context: NSManagedObjectContext) async throws -> [Video] {
-        var importedVideos: [Video] = []
-        
-        let enumerator = fileManager.enumerator(at: folderURL,
-                                               includingPropertiesForKeys: [.isRegularFileKey],
-                                               options: [.skipsHiddenFiles])
-        
-        while let fileURL = enumerator?.nextObject() as? URL {
-            if isVideoFile(fileURL) {
-                do {
-                    let video = try await importVideo(from: fileURL, to: library, context: context)
-                    importedVideos.append(video)
-                } catch {
-                    // Log error but continue importing other files
-                    Logger.files.info("Failed to import \(fileURL): \(error)")
-                }
-            }
-        }
-        
-        return importedVideos
-    }
-    
     // MARK: - Subtitle Operations
     
     func findMatchingSubtitles(for videoURL: URL) -> [URL] {

@@ -254,15 +254,6 @@ extension ProcessingQueueManager {
             flashcardsSourceMode: sourceMode
         )
     }
-
-    func enqueueFullWorkflow(for videos: [Video]) {
-        enqueueVideoTasks(for: videos, types: [.ensureLocalAvailability, .generateThumbnail, .transcribe, .translate, .summarize, .generateFlashcards], force: false)
-    }
-
-    func enqueueTranscriptionAndSummary(for videos: [Video]) {
-        enqueueVideoTasks(for: videos, types: [.ensureLocalAvailability, .transcribe, .summarize], force: false)
-    }
-
     func enqueueEnsureLocalAvailability(for videos: [Video], force: Bool = false) {
         enqueueVideoTasks(for: videos, types: [.ensureLocalAvailability], force: force)
     }
@@ -316,13 +307,4 @@ extension ProcessingQueueManager {
             startProcessingIfNeeded()
         }
     }
-
-    // Backwards-compatible aliases used by views
-    func addTranscriptionOnly(for videos: [Video]) { enqueueTranscription(for: videos) }
-    func addTranslationOnly(for videos: [Video]) { enqueueTranslation(for: videos) }
-    func addSummaryOnly(for videos: [Video]) { enqueueSummarization(for: videos) }
-    func addFlashcardsOnly(for videos: [Video]) { enqueueFlashcards(for: videos) }
-    func addFullProcessingWorkflow(for videos: [Video]) { enqueueFullWorkflow(for: videos) }
-    func addTranscriptionAndSummary(for videos: [Video]) { enqueueTranscriptionAndSummary(for: videos) }
-    func addThumbnailsOnly(for videos: [Video]) { enqueueThumbnails(for: videos) }
 }

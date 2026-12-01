@@ -75,6 +75,4 @@ struct HierarchicalContentItem: Identifiable, Hashable {
 // MARK: - Extensions for SwiftUI Integration
 
 extension HierarchicalContentItem {
-    /// Static keypath for children (required by hierarchical List)
-    static let childrenKeyPath: WritableKeyPath<HierarchicalContentItem, [HierarchicalContentItem]?> = \.children
 }

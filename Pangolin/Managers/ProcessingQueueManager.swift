@@ -76,7 +76,6 @@ class ProcessingQueueManager {
     @ObservationIgnored var importFolderMaps: [UUID: [String: Folder]] = [:]
     @ObservationIgnored var pendingImportSaveCounts: [UUID: Int] = [:]
     let importSaveBatchSize = 8
-    @ObservationIgnored var importStoragePolicyTask: Task<Void, Never>?
     @ObservationIgnored var activeCloudSyncEvents: [UUID: ActiveCloudSyncEvent] = [:]
     @ObservationIgnored var cloudEventSourceLifecycle = CloudEventSourceLifecycle()
     @ObservationIgnored var cloudSyncHideTask: Task<Void, Never>?
@@ -114,12 +113,6 @@ class ProcessingQueueManager {
     var totalTasks: Int { totalTaskCount }
     var activeTasks: Int { activeTaskCount }
     var visibleActiveTaskCount: Int { activeTaskCount + (isCloudSyncActive ? 1 : 0) }
-    var visibleOverallIndicatorProgress: Double {
-        if activeTaskCount > 0 {
-            return overallProgress
-        }
-        return isCloudSyncActive ? 0.2 : 0.0
-    }
     var isCloudSyncActive: Bool { cloudSyncQueueStatus?.isActive == true }
     var activeVideoIDs: Set<UUID> {
         Set(queue.filter { $0.status.isActive }.compactMap { $0.videoID })

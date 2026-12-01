@@ -16,15 +16,6 @@ extension Color {
         return Color(.systemBackground)
         #endif
     }
-
-    static var appWindowBackground: Color {
-        #if os(macOS)
-        return Color(NSColor.windowBackgroundColor)
-        #else
-        return Color(.secondarySystemBackground)
-        #endif
-    }
-
     static var appSecondaryBackground: Color {
         #if os(macOS)
         return Color(NSColor.controlBackgroundColor)
@@ -35,13 +26,6 @@ extension Color {
 }
 
 extension ShapeStyle where Self == Color {
-    static var appFramedPlayerBackground: Color {
-        #if os(macOS)
-        return Color(nsColor: .controlBackgroundColor)
-        #else
-        return Color(.secondarySystemBackground)
-        #endif
-    }
 }
 
 #if os(macOS)

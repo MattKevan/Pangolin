@@ -257,15 +257,6 @@ class VideoPlayerViewModel: NSObject {
         isPlaying = false
         commitPlaybackPosition()
     }
-    
-    func togglePlayPause() {
-        if isPlaying {
-            pause()
-        } else {
-            play()
-        }
-    }
-
     func dismissPoster(for videoID: UUID) {
         posterPresentation.dismiss(for: videoID)
     }
@@ -341,22 +332,6 @@ class VideoPlayerViewModel: NSObject {
 
         loadVideo(video, autoPlay: false)
     }
-    
-    func skipForward(_ seconds: TimeInterval = 10) {
-        let newTime = currentTime + seconds
-        seek(to: min(newTime, duration))
-    }
-    
-    func skipBackward(_ seconds: TimeInterval = 10) {
-        let newTime = currentTime - seconds
-        seek(to: max(newTime, 0))
-    }
-    
-    func setPlaybackRate(_ rate: Float) {
-        playbackRate = rate
-        player?.rate = isPlaying ? rate : 0
-    }
-    
     func selectSubtitle(_ subtitle: Subtitle?) {
         selectedSubtitle = subtitle
         guard let video = currentVideo,
@@ -530,37 +505,6 @@ class VideoPlayerViewModel: NSObject {
         if playerView.responds(to: selector) {
             playerView.perform(selector, with: nil)
         }
-    }
-
-    func openInNewWindow() {
-        guard let player else { return }
-
-        if let window = externalWindow {
-            window.makeKeyAndOrderFront(nil)
-            return
-        }
-
-        let playerView = AVPlayerView()
-        playerView.player = player
-        playerView.controlsStyle = .floating
-        playerView.showsFullScreenToggleButton = true
-        playerView.allowsPictureInPicturePlayback = true
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 540),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = currentVideo?.title ?? "Pangolin Player"
-        window.contentView = playerView
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.makeKeyAndOrderFront(nil)
-
-        externalWindow = window
-        externalPlayerView = playerView
-        isExternalPlaybackActive = true
     }
     #endif
     

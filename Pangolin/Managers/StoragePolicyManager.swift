@@ -209,21 +209,6 @@ final class StoragePolicyManager {
 
         return totalBytes
     }
-
-    func currentCloudOnlyVideoCount(for library: Library) async -> Int {
-        let videos = fetchVideos(in: library)
-        var count = 0
-
-        for video in videos {
-            let status = await videoFileManager.isVideoFileAccessible(video)
-            if status == .cloudOnly {
-                count += 1
-            }
-        }
-
-        return count
-    }
-
     /// Reads iCloud file attributes on a utility executor so opening settings does
     /// not block the window while a large import is also touching the same files.
     func currentStorageStatistics(for library: Library) async -> StorageStatistics {

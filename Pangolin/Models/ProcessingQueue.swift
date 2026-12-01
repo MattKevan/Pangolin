@@ -209,15 +209,7 @@ class ProcessingQueue {
 // MARK: - Queue Extensions
 
 extension ProcessingQueue {
-    func tasksForVideo(_ videoID: UUID) -> [ProcessingTask] {
-        tasks.filter { $0.videoID == videoID }
-    }
-    
     func taskForVideo(_ videoID: UUID, type: ProcessingTaskType) -> ProcessingTask? {
         tasks.first { $0.videoID == videoID && $0.type == type }
-    }
-    
-    func hasTask(for videoID: UUID, type: ProcessingTaskType) -> Bool {
-        taskForVideo(videoID, type: type) != nil
     }
 }

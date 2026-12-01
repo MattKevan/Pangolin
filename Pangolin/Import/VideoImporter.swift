@@ -141,11 +141,6 @@ class VideoImporter {
             Logger.importProcess.error("IMPORT: Could not move \(stagingURL.lastPathComponent) back to \(sourceURL.path); keeping it at \(stagingURL.path): \(error)")
         }
     }
-
-    func resetImportState() {
-        skippedFolders.removeAll()
-    }
-    
     func findVideoFiles(in directory: URL) -> [URL] {
         var videoFiles: [URL] = []
         

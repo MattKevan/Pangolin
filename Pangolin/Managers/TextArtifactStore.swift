@@ -128,11 +128,6 @@ final class TextArtifactStore {
     func translationURL(for video: Video, languageCode: String) -> URL? {
         url(for: .translation(language: languageCode), video: video)
     }
-
-    func existingTranslationURL(for video: Video, languageCode: String) -> URL? {
-        existingURL(for: .translation(language: languageCode), video: video)
-    }
-
     func timedTranslationURL(for video: Video, languageCode: String) -> URL? {
         url(for: .timedTranslation(language: languageCode), video: video)
     }
