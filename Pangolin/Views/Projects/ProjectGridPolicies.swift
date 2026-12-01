@@ -282,18 +282,6 @@ enum ProjectVideoSelectionPolicy {
     ) -> UUID? {
         activationID(selection: selection, visibleIDs: visibleIDs)
     }
-
-    static func marqueeSelection(
-        hitIDs: Set<UUID>,
-        selection: Set<UUID>,
-        extendingSelection: Bool
-    ) -> Set<UUID> {
-        extendingSelection ? selection.symmetricDifference(hitIDs) : hitIDs
-    }
-
-    static func backgroundSelection() -> Set<UUID> {
-        []
-    }
 }
 
 enum ProjectRenamePolicy {
