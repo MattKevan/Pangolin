@@ -128,7 +128,7 @@ class VideoFileManager {
             let ext = localURL.pathExtension.isEmpty ? "mp4" : localURL.pathExtension
             let relative = "Media/Videos/\(videoID.uuidString).\(ext)"
             let destinationURL = root.appendingPathComponent(relative)
-            try await Self.moveImportedFileToCloud(
+            try await UbiquitousFileStore.moveIntoCloud(
                 localURL: localURL,
                 destinationURL: destinationURL
             )
@@ -163,7 +163,7 @@ class VideoFileManager {
         let relative = "Media/Videos/\(videoID.uuidString)-optimized-\(UUID().uuidString).mp4"
         let destinationURL = root.appendingPathComponent(relative)
         do {
-            try await Self.moveImportedFileToCloud(localURL: localURL, destinationURL: destinationURL)
+            try await UbiquitousFileStore.moveIntoCloud(localURL: localURL, destinationURL: destinationURL)
             video.cloudRelativePath = relative
             video.fileAvailabilityState = VideoFileStatus.local.rawValue
             _ = await refreshTransferState(for: video)
@@ -172,9 +172,9 @@ class VideoFileManager {
 
             let timeout = Date().addingTimeInterval(300)
             while Date() < timeout {
-                if await Self.isUbiquitousFileUploaded(at: destinationURL) {
+                if await UbiquitousFileStore.isUploaded(at: destinationURL) {
                     if let oldURL, oldURL != destinationURL {
-                        await Self.removeIfExists(at: oldURL)
+                        await UbiquitousFileStore.removeIfExists(at: oldURL)
                     }
                     return
                 }
@@ -185,57 +185,13 @@ class VideoFileManager {
             video.cloudRelativePath = oldRelativePath
             // Drop the abandoned replacement, but only while the old version is still there to fall back on.
             if let oldURL, oldURL != destinationURL, FileManager.default.fileExists(atPath: oldURL.path) {
-                await Self.removeIfExists(at: destinationURL)
+                await UbiquitousFileStore.removeIfExists(at: destinationURL)
             }
             throw error
         }
     }
 
-    private nonisolated static func removeIfExists(at url: URL) async {
-        await Task.detached(priority: .utility) {
-            guard FileManager.default.fileExists(atPath: url.path) else { return }
-            do {
-                try FileManager.default.removeItem(at: url)
-            } catch {
-                Logger.files.warning("FILES: Could not remove \(url.lastPathComponent): \(error.localizedDescription)")
-            }
-        }.value
-    }
-
     /// Performs potentially blocking iCloud filesystem work away from the UI actor.
-    private nonisolated static func moveImportedFileToCloud(
-        localURL: URL,
-        destinationURL: URL
-    ) async throws {
-        try await Task.detached(priority: .utility) {
-            let fileManager = FileManager.default
-            try fileManager.createDirectory(
-                at: destinationURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-
-            if fileManager.fileExists(atPath: destinationURL.path) {
-                try fileManager.removeItem(at: destinationURL)
-            }
-
-            guard localURL.standardizedFileURL != destinationURL.standardizedFileURL else {
-                return
-            }
-
-            let sourceValues = try? localURL.resourceValues(forKeys: [.isUbiquitousItemKey])
-            if sourceValues?.isUbiquitousItem == true {
-                try fileManager.moveItem(at: localURL, to: destinationURL)
-                return
-            }
-
-            do {
-                _ = try fileManager.setUbiquitous(true, itemAt: localURL, destinationURL: destinationURL)
-            } catch {
-                try fileManager.moveItem(at: localURL, to: destinationURL)
-            }
-        }.value
-    }
-
     func evictLocalCopy(for video: Video) async throws {
         let result = try await offloadLocalCopy(for: video)
         if case .waitingForUpload = result {
@@ -253,7 +209,7 @@ class VideoFileManager {
         }
 
         do {
-            let result = try await Self.offloadUbiquitousFile(at: url)
+            let result = try await UbiquitousFileStore.offload(at: url)
             guard result == .evicted else { return result }
 
             video.fileAvailabilityState = VideoFileStatus.cloudOnly.rawValue
@@ -444,7 +400,7 @@ func cancelDownload(for video: Video) {
             throw error
         }
 
-        if let metadata = ubiquityMetadata(for: url), metadata.isUbiquitous {
+        if let metadata = UbiquitousFileStore.metadata(for: url), metadata.isUbiquitous {
             let downloadedStatus = metadata.downloadingStatus == .current || metadata.downloadingStatus == .downloaded
 
             if downloadedStatus {
@@ -532,7 +488,7 @@ func cancelDownload(for video: Video) {
             }
             try Task.checkCancellation()
 
-            let refreshedMetadata = ubiquityMetadata(for: url)
+            let refreshedMetadata = UbiquitousFileStore.metadata(for: url)
             if let refreshedMetadata {
                 if let percentDownloaded = refreshedMetadata.percentDownloaded {
                     let normalizedProgress = clampProgress(percentDownloaded) ?? 0.0
@@ -618,7 +574,7 @@ func cancelDownload(for video: Video) {
             )
         }
 
-        if let metadata = ubiquityMetadata(for: url), metadata.isUbiquitous {
+        if let metadata = UbiquitousFileStore.metadata(for: url), metadata.isUbiquitous {
             if metadata.isDownloading {
                 return .downloading(progress: nil)
             }
@@ -839,105 +795,9 @@ func cancelDownload(for video: Video) {
         }
     }
 
-    private nonisolated static func isUbiquitousFileUploaded(at url: URL) async -> Bool {
-        await Task.detached(priority: .utility) {
-            let keys: Set<URLResourceKey> = [
-                .isUbiquitousItemKey,
-                .ubiquitousItemIsUploadedKey
-            ]
-            guard let values = try? url.resourceValues(forKeys: keys) else {
-                return false
-            }
-
-            let allValues = values.allValues
-            return (allValues[.isUbiquitousItemKey] as? Bool) == true
-                && (allValues[.ubiquitousItemIsUploadedKey] as? Bool) == true
-        }.value
-    }
-
-    private nonisolated static func offloadUbiquitousFile(
-        at url: URL
-    ) async throws -> LocalCopyOffloadResult {
-        try await Task.detached(priority: .utility) {
-            let fileManager = FileManager.default
-            guard fileManager.fileExists(atPath: url.path) else {
-                return .alreadyCloudOnly
-            }
-
-            let keys: Set<URLResourceKey> = [
-                .isUbiquitousItemKey,
-                .ubiquitousItemIsUploadedKey,
-                .ubiquitousItemDownloadingStatusKey
-            ]
-            let values = try url.resourceValues(forKeys: keys)
-            let allValues = values.allValues
-            guard (allValues[.isUbiquitousItemKey] as? Bool) == true,
-                  (allValues[.ubiquitousItemIsUploadedKey] as? Bool) == true else {
-                return .waitingForUpload
-            }
-
-            let status = allValues[.ubiquitousItemDownloadingStatusKey]
-                as? URLUbiquitousItemDownloadingStatus
-            guard status == .current || status == .downloaded else {
-                return .alreadyCloudOnly
-            }
-
-            try fileManager.evictUbiquitousItem(at: url)
-            return .evicted
-        }.value
-    }
-
-    private func ubiquityMetadata(for url: URL) -> UbiquityMetadata? {
-        let percentDownloadedKey = URLResourceKey(rawValue: "NSURLUbiquitousItemPercentDownloadedKey")
-        let keys: Set<URLResourceKey> = [
-            .isUbiquitousItemKey,
-            .ubiquitousItemDownloadingStatusKey,
-            .ubiquitousItemIsDownloadingKey,
-            .ubiquitousItemIsUploadingKey,
-            .ubiquitousItemIsUploadedKey,
-            percentDownloadedKey
-        ]
-
-        guard let values = try? url.resourceValues(forKeys: keys) else {
-            return nil
-        }
-
-        let allValues = values.allValues
-
-        return UbiquityMetadata(
-            isUbiquitous: (allValues[.isUbiquitousItemKey] as? Bool) ?? false,
-            downloadingStatus: allValues[.ubiquitousItemDownloadingStatusKey] as? URLUbiquitousItemDownloadingStatus,
-            isDownloading: (allValues[.ubiquitousItemIsDownloadingKey] as? Bool) ?? false,
-            isUploading: (allValues[.ubiquitousItemIsUploadingKey] as? Bool) ?? false,
-            isUploaded: allValues[.ubiquitousItemIsUploadedKey] as? Bool,
-            percentDownloaded: normalizedPercentDownloaded(allValues[percentDownloadedKey])
-        )
-    }
-
     private func clampProgress(_ value: Double?) -> Double? {
         guard let value else { return nil }
         return min(max(value, 0), 1)
-    }
-
-    private func normalizedPercentDownloaded(_ rawValue: Any?) -> Double? {
-        let numericValue: Double? = {
-            if let number = rawValue as? NSNumber {
-                return number.doubleValue
-            }
-            if let value = rawValue as? Double {
-                return value
-            }
-            if let value = rawValue as? Float {
-                return Double(value)
-            }
-            return nil
-        }()
-
-        guard let numericValue else { return nil }
-        if numericValue > 1.0 {
-            return min(max(numericValue / 100.0, 0.0), 1.0)
-        }
-        return min(max(numericValue, 0.0), 1.0)
     }
 
     private func notifyStorageChange(videoID: UUID) {

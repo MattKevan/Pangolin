@@ -35,19 +35,19 @@ enum VideoDownloadSessionPolicy {
 }
 
 struct TransferFailureRecord {
-        var operation: VideoCloudTransferOperation
-        var message: String
-        var retryCount: Int
-    }
+    var operation: VideoCloudTransferOperation
+    var message: String
+    var retryCount: Int
+}
 
-    struct UbiquityMetadata {
-        let isUbiquitous: Bool
-        let downloadingStatus: URLUbiquitousItemDownloadingStatus?
-        let isDownloading: Bool
-        let isUploading: Bool
-        let isUploaded: Bool?
-        let percentDownloaded: Double?
-    }
+struct UbiquityMetadata {
+    let isUbiquitous: Bool
+    let downloadingStatus: URLUbiquitousItemDownloadingStatus?
+    let isDownloading: Bool
+    let isUploading: Bool
+    let isUploaded: Bool?
+    let percentDownloaded: Double?
+}
 
 
 enum VideoCloudTransferOperation: String, CaseIterable, Identifiable {
