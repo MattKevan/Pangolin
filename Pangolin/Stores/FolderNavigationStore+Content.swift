@@ -112,14 +112,29 @@ extension FolderNavigationStore {
         contextSaveCancellable = NotificationCenter.default
             .publisher(for: .NSManagedObjectContextDidSave, object: context)
             .debounce(for: .milliseconds(50), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in
-                Logger.navigation.debug("STORE: Context saved, refreshing content.")
+            .sink { [weak self] notification in
+                guard let self else { return }
 
-                if let stack = self?.libraryManager.currentCoreDataStack {
+                if let stack = self.libraryManager.currentCoreDataStack {
                     stack.refreshViewContextIfNeeded()
                 }
 
-                self?.refreshContent()
+                let info = notification.userInfo ?? [:]
+                let insertedCount = (info[NSInsertedObjectsKey] as? Set<NSManagedObject>)?.count ?? 0
+                let deletedCount = (info[NSDeletedObjectsKey] as? Set<NSManagedObject>)?.count ?? 0
+                let updated = info[NSUpdatedObjectsKey] as? Set<NSManagedObject> ?? []
+                let changeSets = updated.map { Set($0.changedValues().keys) }
+
+                guard LibraryContentRefreshPolicy.requiresRefresh(
+                    insertedCount: insertedCount,
+                    deletedCount: deletedCount,
+                    updatedChangeSets: changeSets
+                ) else {
+                    return
+                }
+
+                Logger.navigation.debug("STORE: Context saved, refreshing content.")
+                self.refreshContent()
             }
     }
 
