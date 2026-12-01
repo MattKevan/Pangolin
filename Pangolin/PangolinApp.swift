@@ -85,7 +85,9 @@ struct PangolinApp: App {
                 retryLibraryOpen()
             }
             .keyboardShortcut("R", modifiers: [.command, .shift])
+            #endif
 
+            #if REMOTE_DOWNLOAD
             Divider()
 
             Button("Import from URL...") {

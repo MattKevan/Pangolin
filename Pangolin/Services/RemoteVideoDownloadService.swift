@@ -29,6 +29,7 @@ enum RemoteVideoDownloadError: LocalizedError {
     case downloadFailed(String)
     case outputFileNotFound
     case unsupportedOniOS
+    case notAvailableInThisBuild
     case processTimedOut(TimeInterval)
 
     var errorDescription: String? {
@@ -51,6 +52,8 @@ enum RemoteVideoDownloadError: LocalizedError {
             return "Download completed but the output file could not be located."
         case .unsupportedOniOS:
             return "Remote video downloads are not available on iOS."
+        case .notAvailableInThisBuild:
+            return "This build does not include remote video downloads. Download the direct version from the Pangolin website to use it."
         case .processTimedOut(let seconds):
             let minutes = Int((seconds / 60).rounded())
             let limit = minutes >= 1 ? "\(minutes) minutes" : "\(Int(seconds)) seconds"
@@ -73,6 +76,20 @@ struct RemoteVideoDownloadResult {
     let videoIdentifier: String?
 }
 
+/// Whether this build can download remote video.
+///
+/// Only the direct-download target defines `REMOTE_DOWNLOAD`. The App Store build
+/// ships neither the bundled runtime nor a sandbox exception for running an
+/// external downloader, so it must never attempt one — including the Homebrew
+/// fallbacks in `resolveYtDlp()`.
+enum RemoteDownloadBuild {
+    #if REMOTE_DOWNLOAD
+    static let isEnabled = true
+    #else
+    static let isEnabled = false
+    #endif
+}
+
 final class RemoteVideoDownloadService {
 
     struct ProgressUpdate {
@@ -86,6 +103,9 @@ final class RemoteVideoDownloadService {
 
     func probe(url: URL) async throws -> RemoteVideoProbeResult {
         #if os(macOS)
+        guard RemoteDownloadBuild.isEnabled else {
+            throw RemoteVideoDownloadError.notAvailableInThisBuild
+        }
         guard let provider = RemoteVideoProvider.detect(from: url) else {
             throw RemoteVideoDownloadError.unsupportedProvider
         }
@@ -134,6 +154,9 @@ final class RemoteVideoDownloadService {
         progressHandler: (@Sendable (ProgressUpdate) -> Void)? = nil
     ) async throws -> RemoteVideoDownloadResult {
         #if os(macOS)
+        guard RemoteDownloadBuild.isEnabled else {
+            throw RemoteVideoDownloadError.notAvailableInThisBuild
+        }
         let probeResult = try await probe(url: url)
 
         let downloader = try resolveDownloaderCommand()

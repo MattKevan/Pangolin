@@ -40,6 +40,17 @@ jobs:
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO
 
+      # The direct-download variant shares the sources but defines
+      # REMOTE_DOWNLOAD and carries the vendored runtime. Build it too, or the
+      # gated code paths rot without anyone noticing.
+      - name: Build (direct download)
+        run: |
+          xcodebuild build \
+            -project Pangolin.xcodeproj \
+            -scheme PangolinDirect \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO
+
   build-ios:
     name: Build (iOS Simulator)
     runs-on: macos-latest

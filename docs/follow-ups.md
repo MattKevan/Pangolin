@@ -77,6 +77,22 @@
 
 ## Done (record)
 
+- 2026-12-01 — two build products instead of one. `Pangolin` is the App Store
+      target: sandboxed, no `Tools/`, and the remote-download UI is compiled out
+      (`REMOTE_DOWNLOAD` undefined), so it can never reach a downloader or the
+      Homebrew fallbacks. `PangolinDirect` is the direct-download target:
+      macOS-only, unsandboxed, `REMOTE_DOWNLOAD` defined, bundle id
+      `com.newindustries.pangolin.direct`, and the only target that runs the
+      Copy/Sign Downloader Runtime scripts. Previously the two products differed
+      only by whether a gitignored `.vendor` directory happened to exist, and the
+      scripts ran on iOS too (they would have copied macOS tooling into the iOS
+      bundle). CI now builds both schemes. **Deployment to verify:** the `.direct`
+      App ID must be associated with the `iCloud.com.newindustries.pangolin`
+      container in the developer portal, or the direct build opens an empty
+      library. The two builds also have separate local Application Support
+      containers (sandboxed vs not), so switching builds re-downloads the library
+      from iCloud rather than sharing a local copy.
+
 - 2026-12-01 — `SpeechTranscriptionService` is now `@MainActor`. The class owns
       observable UI state (`progress`, `statusMessage`, `errorMessage`, `isTranscribing`,
       `activeFlow`) and previously mutated it from arbitrary contexts through

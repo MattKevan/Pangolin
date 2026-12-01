@@ -267,7 +267,7 @@ struct MainView: View {
                 .help("Import videos")
                 .disabled(libraryManager.currentLibrary == nil)
 
-                #if os(macOS)
+                #if os(macOS) && REMOTE_DOWNLOAD
                 Button {
                     showingURLImportSheet = true
                 } label: {
@@ -508,7 +508,7 @@ private struct RootImportModifier: ViewModifier {
             ) { result in
                 handleVideoImport(result)
             }
-            #if os(macOS)
+            #if os(macOS) && REMOTE_DOWNLOAD
             .sheet(isPresented: $showingURLImportSheet) {
                 ImportFromURLSheet(onImport: handleURLImport)
             }
@@ -553,7 +553,7 @@ private struct RootEventsModifier: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .triggerImportVideos)) { _ in
                 showingImportPicker = true
             }
-            #if os(macOS)
+            #if os(macOS) && REMOTE_DOWNLOAD
             .onReceive(NotificationCenter.default.publisher(for: .triggerImportFromURL)) { _ in
                 showingURLImportSheet = true
             }

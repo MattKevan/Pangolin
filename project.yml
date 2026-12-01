@@ -126,6 +126,70 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2,7"
+    scheme:
+      testTargets:
+        - PangolinTests
+        - PangolinUITests
+  # Direct-download build: same sources, unsandboxed, with the bundled yt-dlp
+  # runtime. App Store submissions must use the `Pangolin` target, which never
+  # contains Tools/ and compiles the download UI out.
+  PangolinDirect:
+    type: application
+    supportedDestinations:
+      - macOS
+    deploymentTarget:
+      macOS: "26.0"
+    sources:
+      - path: Pangolin
+        excludes:
+          - Info.plist
+          - Info-iOS.plist
+          - Info-macOS.plist
+          - Pangolin.entitlements
+          - Pangolin-iOS.entitlements
+          - Pangolin-macOS.entitlements
+      - path: Pangolin.icon
+        buildPhase: resources
+    dependencies:
+      - package: MarkdownUI
+      - sdk: CloudKit.framework
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: Pangolin
+        "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS[sdk=macosx*]": YES
+        AUTOMATION_APPLE_EVENTS: NO
+        CODE_SIGN_STYLE: Automatic
+        CURRENT_PROJECT_VERSION: 3
+        DEAD_CODE_STRIPPING: YES
+        # Unsandboxed: the vendored helper tools are exec'd from the bundle and
+        # the runtime falls back to a system yt-dlp when the bundle lacks one.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_INCOMING_NETWORK_CONNECTIONS: NO
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
+        ENABLE_PREVIEWS: YES
+        ENABLE_USER_SELECTED_FILES: readwrite
+        GENERATE_INFOPLIST_FILE: YES
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Pangolin/Pangolin-macOS.entitlements
+        "INFOPLIST_FILE[sdk=macosx*]": Pangolin/Info-macOS.plist
+        INFOPLIST_KEY_CFBundleDisplayName: "Pangolin Direct"
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Pangolin uses speech recognition to generate transcripts of your video content, making it searchable and accessible."
+        LD_RUNPATH_SEARCH_PATHS: "@executable_path/../Frameworks"
+        MARKETING_VERSION: 1.0.2
+        PRODUCT_BUNDLE_IDENTIFIER: com.newindustries.pangolin.direct
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        REGISTER_APP_GROUPS: YES
+        RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES: NO
+        RUNTIME_EXCEPTION_ALLOW_JIT: NO
+        RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY: NO
+        RUNTIME_EXCEPTION_DEBUGGING_TOOL: NO
+        RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION: NO
+        RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION: NO
+        SUPPORTS_MACCATALYST: NO
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "REMOTE_DOWNLOAD $(inherited)"
+        SWIFT_EMIT_LOC_STRINGS: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "7"
     preBuildScripts:
       - name: Copy Downloader Runtime
         inputFiles:
@@ -183,10 +247,6 @@ targets:
           fi
 
           touch "$TOOLS/.sign-complete"
-    scheme:
-      testTargets:
-        - PangolinTests
-        - PangolinUITests
   PangolinTests:
     type: bundle.unit-test
     platform: macOS
@@ -232,3 +292,13 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: 7
         TEST_TARGET_NAME: Pangolin
+
+schemes:
+  PangolinDirect:
+    build:
+      targets:
+        PangolinDirect: all
+    run:
+      config: Debug
+    archive:
+      config: Release
