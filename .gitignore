@@ -1,3 +1,6 @@
 .DS_Store
 *.xcuserstate
 .vendor/
+build/
+*.xcarchive
+vendor.zip
