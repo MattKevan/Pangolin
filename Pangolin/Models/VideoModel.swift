@@ -202,12 +202,18 @@ extension Video {
         return try await VideoFileManager.shared.getVideoFileURL(for: self, downloadIfNeeded: downloadIfNeeded)
     }
     
-    var formattedDuration: String {
+    /// `DateComponentsFormatter` is expensive to build and is only read from the
+    /// main thread while rendering rows.
+    private static let durationFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute, .second]
         formatter.unitsStyle = .positional
         formatter.zeroFormattingBehavior = .pad
-        return formatter.string(from: duration) ?? "00:00"
+        return formatter
+    }()
+
+    var formattedDuration: String {
+        Self.durationFormatter.string(from: duration) ?? "00:00"
     }
     var watchProgress: Double {
         guard duration > 0 else { return 0 }

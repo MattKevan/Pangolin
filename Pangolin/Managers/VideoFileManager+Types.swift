@@ -209,7 +209,7 @@ enum VideoFileError: LocalizedError {
             return "Video file not found at \(url.lastPathComponent)"
         case .fileNotDownloaded(let url):
             return "Video file \(url.lastPathComponent) is in iCloud but not downloaded"
-        case .downloadCancelled(let url):
+        case .downloadCancelled:
             return "Video download was cancelled."
         case .uploadFailed(let reason):
             return "Failed to upload to iCloud: \(reason)"
