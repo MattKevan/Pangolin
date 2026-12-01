@@ -58,9 +58,7 @@ extension SpeechTranscriptionService {
         if let duration {
             exportSession.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: duration, preferredTimescale: 600))
         }
-        let tempAudioURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("m4a")
+        let tempAudioURL = ScratchStorage.audioFileURL(pathExtension: "m4a")
         try await exportSession.export(to: tempAudioURL, as: .m4a)
         return tempAudioURL
     }
@@ -84,9 +82,7 @@ extension SpeechTranscriptionService {
             AVLinearPCMIsNonInterleaved: !targetFormat.isInterleaved
         ]
 
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("caf")
+        let outputURL = ScratchStorage.audioFileURL(pathExtension: "caf")
 
         let reader = try AVAssetReader(asset: asset)
         let readerOutput = AVAssetReaderTrackOutput(track: audioTrack, outputSettings: outputSettings)
@@ -157,9 +153,7 @@ extension SpeechTranscriptionService {
         }
 
         // Destination temp file (CAF for PCM)
-        let destURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString)
-            .appendingPathExtension("caf")
+        let destURL = ScratchStorage.audioFileURL(pathExtension: "caf")
 
         // Build an explicit PCM output format to avoid interleaving/processing mismatches.
         guard let outputFormat = AVAudioFormat(

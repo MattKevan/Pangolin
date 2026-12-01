@@ -145,6 +145,11 @@ struct PangolinApp: App {
 
         hasAttemptedStartup = true
         ThumbnailImageCache.startObservingMemoryPressure()
+        // Previous runs can leave extracted audio, optimised video and remote
+        // download staging behind; nothing here is usable after a relaunch.
+        Task.detached(priority: .utility) {
+            ScratchStorage.sweepLeftovers()
+        }
 
         Task {
             do {
