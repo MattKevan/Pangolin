@@ -15,6 +15,22 @@ env:
   CODE_SIGNING_ALLOWED: NO
 
 jobs:
+  # Runs on Linux: the grep-based gates need no macOS toolchain, and keeping
+  # them off the constrained macOS queue means CI still reports something while
+  # hosted Mac capacity is exhausted.
+  static:
+    name: Static quality gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ripgrep
+        run: sudo apt-get update -qq && sudo apt-get install -y ripgrep
+
+      - name: Run quality gates
+        run: ./scripts/quality_gates.sh
+
   # One macOS job per push on purpose. Hosted macOS runners are capacity
   # constrained, and a fan-out of five jobs means five separate acquisitions
   # that can each sit in the queue. Sequential steps cost a little wall time
@@ -28,9 +44,6 @@ jobs:
 
       - name: Show toolchain
         run: xcodebuild -version
-
-      - name: Static quality gates
-        run: ./scripts/quality_gates.sh
 
       - name: Build (macOS, App Store target)
         run: |
