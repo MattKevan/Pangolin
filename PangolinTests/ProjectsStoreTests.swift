@@ -224,7 +224,11 @@ struct ProjectsStoreTests {
         #expect(validVideo.hasCurrentThumbnail)
         #expect(ThumbnailValidityCache.shared.validationCount == 2)
 
+        // Production only writes thumbnail bytes through the coordinator, which
+        // always moves `thumbnailGeneratedAt` forward. Changing the bytes alone
+        // would leave the remembered result for that write in place.
         invalidVideo.thumbnailData = Data("different invalid bytes".utf8)
+        invalidVideo.thumbnailGeneratedAt = Date().addingTimeInterval(1)
         #expect(!invalidVideo.hasCurrentThumbnail)
         #expect(ThumbnailValidityCache.shared.validationCount == 3)
 

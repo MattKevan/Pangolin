@@ -142,8 +142,23 @@ enum LibraryStoragePreference: String, CaseIterable, Identifiable {
 final class ThumbnailValidityCache: @unchecked Sendable {
     static let shared = ThumbnailValidityCache()
 
+    /// Identifies one write of a thumbnail. The coordinator always sets the data,
+    /// the version and `thumbnailGeneratedAt` together, so this key is enough to
+    /// know whether a remembered result still applies.
+    struct VideoKey: Hashable, @unchecked Sendable {
+        let objectID: NSManagedObjectID
+        let generatedAt: Date
+        let version: Int16
+    }
+
     private let cache = NSCache<NSData, NSNumber>()
     private let lock = NSLock()
+
+    /// Avoids re-reading an externally-stored blob to validate a thumbnail that
+    /// has not changed since the last check.
+    private var videoResults: [VideoKey: Bool] = [:]
+    private let videoLock = NSLock()
+    private let videoResultLimit = 4_096
     private var validationCountStorage = 0
 
     private init() {
@@ -169,11 +184,25 @@ final class ThumbnailValidityCache: @unchecked Sendable {
         }
     }
 
+    func cachedValidity(for key: VideoKey) -> Bool? {
+        videoLock.withLock { videoResults[key] }
+    }
+
+    func storeValidity(_ isValid: Bool, for key: VideoKey) {
+        videoLock.withLock {
+            if videoResults.count >= videoResultLimit {
+                videoResults.removeAll(keepingCapacity: true)
+            }
+            videoResults[key] = isValid
+        }
+    }
+
     func removeAllObjects() {
         lock.withLock {
             cache.removeAllObjects()
             validationCountStorage = 0
         }
+        videoLock.withLock { videoResults.removeAll() }
     }
 }
 
@@ -232,10 +261,35 @@ extension Video {
         return .watched
     }
 
+    /// True when the stored thumbnail was produced by the current generator and
+    /// its bytes decode as a JPEG.
+    ///
+    /// Reading `thumbnailData` faults externally-stored bytes, and list rows ask
+    /// this on every render, so the result is remembered for that exact write.
+    /// Falls back to an uncached check when an older record has no timestamp.
     var hasCurrentThumbnail: Bool {
-        guard thumbnailGenerationVersion == ThumbnailGenerator.currentVersion,
-              let thumbnailData else { return false }
-        return ThumbnailValidityCache.shared.isValidJPEG(thumbnailData)
+        guard thumbnailGenerationVersion == ThumbnailGenerator.currentVersion else {
+            return false
+        }
+
+        guard let generatedAt = thumbnailGeneratedAt else {
+            guard let thumbnailData else { return false }
+            return ThumbnailValidityCache.shared.isValidJPEG(thumbnailData)
+        }
+
+        let key = ThumbnailValidityCache.VideoKey(
+            objectID: objectID,
+            generatedAt: generatedAt,
+            version: thumbnailGenerationVersion
+        )
+        if let cached = ThumbnailValidityCache.shared.cachedValidity(for: key) {
+            return cached
+        }
+
+        guard let thumbnailData else { return false }
+        let isValid = ThumbnailValidityCache.shared.isValidJPEG(thumbnailData)
+        ThumbnailValidityCache.shared.storeValidity(isValid, for: key)
+        return isValid
     }
     
 }
