@@ -74,8 +74,6 @@ struct VideoNavigationSequenceTests {
 
         let store = FolderNavigationStore(libraryManager: manager)
         // Exercise the same route used when a video is opened from the library.
-        // `navigateToFolder` is a legacy path setter and intentionally does not
-        // change the active sidebar destination.
         store.revealVideoLocation(second)
         try await waitForFlatVideoCount(3, in: store)
 

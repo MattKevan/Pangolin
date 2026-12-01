@@ -178,14 +178,6 @@ struct VideoPlayerPresentationPolicyTests {
         ) == nil)
     }
 
-    @Test("Only dock state changes animate")
-    func animationEligibility() {
-        #expect(VideoPlayerPresentationPolicy.shouldAnimate(from: false, to: true))
-        #expect(VideoPlayerPresentationPolicy.shouldAnimate(from: true, to: false))
-        #expect(!VideoPlayerPresentationPolicy.shouldAnimate(from: false, to: false))
-        #expect(!VideoPlayerPresentationPolicy.shouldAnimate(from: true, to: true))
-    }
-
     @Test("Docked presentation ignores a stale floating interaction preview")
     func dockedPresentationIgnoresPreview() {
         let preview = CGRect(x: 500, y: 200, width: 320, height: 180)

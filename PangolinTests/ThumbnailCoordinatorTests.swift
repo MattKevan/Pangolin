@@ -302,7 +302,7 @@ struct ThumbnailCoordinatorTests {
 
         #expect(coordinator.activeVideoIDs(for: libraryID) == [videoID])
         #expect(coordinator.activeVideoIDs(for: otherLibraryID).isEmpty)
-        await coordinator.cancelAndWaitAll(for: libraryID)
+        await coordinator.cancelAndWait(videoID: videoID)
 
         await #expect(throws: CancellationError.self) {
             try await operation.value

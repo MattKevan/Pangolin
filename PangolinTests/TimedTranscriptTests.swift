@@ -209,32 +209,6 @@ struct TimedTranscriptTests {
         #expect(abs(words[1].endSeconds - 6) < 0.0001)
     }
 
-    @Test("FlatIndex finds active word at boundaries")
-    func flatIndexActiveWordBoundaries() {
-        let transcript = TimedTranscript(
-            videoID: UUID(),
-            localeIdentifier: "en-US",
-            generatedAt: Date(),
-            segments: [
-                TimedSegment(
-                    startSeconds: 0,
-                    endSeconds: 1,
-                    text: "one two",
-                    words: [
-                        TimedWord(startSeconds: 0.0, endSeconds: 0.5, text: "one"),
-                        TimedWord(startSeconds: 0.5, endSeconds: 1.0, text: "two"),
-                    ]
-                )
-            ]
-        )
-        let index = transcript.makeFlatIndex()
-
-        #expect(index.activeWord(at: 0.0)?.word.text == "one")
-        #expect(index.activeWord(at: 0.49)?.word.text == "one")
-        #expect(index.activeWord(at: 0.5)?.word.text == "two")
-        #expect(index.activeWord(at: 1.1) == nil)
-    }
-
     @Test("Chunk index groups words by punctuation or chunk size")
     func chunkIndexGroupsWordsByPunctuationOrSize() {
         let transcript = TimedTranscript(

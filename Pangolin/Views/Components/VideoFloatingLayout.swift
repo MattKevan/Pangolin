@@ -112,17 +112,6 @@ enum PhoneVideoRouteSyncPolicy {
     }
 }
 
-enum PhoneVideoRouteDeactivationPolicy {
-    enum Action: Equatable {
-        case none
-        case removeVideoRoutes
-    }
-
-    static func action(existingVideoRouteIDs: [UUID]) -> Action {
-        existingVideoRouteIDs.isEmpty ? .none : .removeVideoRoutes
-    }
-}
-
 enum PhoneVideoRouteSelectionReconciliationPolicy {
     enum Action: Equatable {
         case none
@@ -180,18 +169,6 @@ enum VideoToolbarPolicy {
         return isVideoDetail ? .appOwned : .systemOwned
     }
 
-    static func removesSystemSidebarButton(
-        shell: VideoNavigationShell,
-        isVideoDetail: Bool,
-        supportsAppOwnedSidebarButton: Bool
-    ) -> Bool {
-        ownership(
-            shell: shell,
-            isVideoDetail: isVideoDetail,
-            supportsAppOwnedSidebarButton: supportsAppOwnedSidebarButton
-        ) == .appOwned
-    }
-
     static func showsSidebarButton(
         shell: VideoNavigationShell,
         isVideoDetail: Bool,
@@ -236,10 +213,6 @@ enum VideoPlayerPresentationPolicy {
         let candidate = isFloating ? floatingFrame : inlineFrame
         guard isValid(candidate) else { return nil }
         return candidate
-    }
-
-    static func shouldAnimate(from oldValue: Bool, to newValue: Bool) -> Bool {
-        oldValue != newValue
     }
 
     static func renderedFrame(

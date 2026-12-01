@@ -65,7 +65,6 @@ struct VideoPresentationTests {
 
         video.fileAvailabilityState = VideoFileStatus.local.rawValue
         #expect(video.cloudBadge == nil)
-        #expect(video.availabilityLabel == "On device")
 
         video.fileAvailabilityState = VideoFileStatus.cloudOnly.rawValue
         #expect(video.cloudBadge?.label == "Available in iCloud")

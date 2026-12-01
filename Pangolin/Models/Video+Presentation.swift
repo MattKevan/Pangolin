@@ -32,16 +32,6 @@ extension Video {
         }
     }
 
-    var availabilityLabel: String {
-        switch availability {
-        case .local: "On device"
-        case .cloudOnly: "Available in iCloud"
-        case .downloading: "Downloading from iCloud"
-        case .missing: "File not found"
-        case .error: "File unavailable"
-        }
-    }
-
     /// Hollow when unwatched, half filled when in progress, filled when watched.
     var watchStatusSymbol: String {
         switch watchStatus {

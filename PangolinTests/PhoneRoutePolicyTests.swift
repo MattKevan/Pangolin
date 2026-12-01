@@ -203,22 +203,8 @@ struct PhoneVideoRouteSyncPolicyTests {
 }
 
 
-@Suite("Phone video route deactivation policy")
-struct PhoneVideoRouteDeactivationPolicyTests {
-    @Test("Deactivating a tab removes its stale video route")
-    func activeRouteIsRemoved() {
-        #expect(PhoneVideoRouteDeactivationPolicy.action(
-            existingVideoRouteIDs: [UUID()]
-        ) == .removeVideoRoutes)
-    }
-
-    @Test("Deactivating a root tab leaves its path unchanged")
-    func rootPathIsUnchanged() {
-        #expect(PhoneVideoRouteDeactivationPolicy.action(
-            existingVideoRouteIDs: []
-        ) == .none)
-    }
-
+@Suite("Phone project route policy")
+struct PhoneProjectsPathPolicyTests {
     @Test("Removing a project video route preserves the project route")
     func projectRouteIsPreserved() {
         let projectID = UUID()

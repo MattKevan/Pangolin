@@ -101,7 +101,7 @@ struct TranscriptionFlowClaimPolicyTests {
 // MARK: - Transfer snapshot resolution
 //
 // Guards the shared fallback chain that rows use to display cloud transfer
-// status (previously duplicated in VideoResultsTableView and FolderOutlineRow).
+// status.
 
 struct TransferSnapshotResolutionTests {
     private func snapshot(state: VideoCloudTransferState, id: UUID = UUID()) -> VideoCloudTransferSnapshot {

@@ -64,11 +64,6 @@ struct VideoToolbarPolicyTests {
             isVideoDetail: false,
             supportsAppOwnedSidebarButton: true
         ) == .systemOwned)
-        #expect(!VideoToolbarPolicy.removesSystemSidebarButton(
-            shell: .workspace,
-            isVideoDetail: false,
-            supportsAppOwnedSidebarButton: true
-        ))
         #expect(!VideoToolbarPolicy.showsSidebarButton(
             shell: .workspace,
             isVideoDetail: false,
@@ -83,11 +78,6 @@ struct VideoToolbarPolicyTests {
             isVideoDetail: false,
             supportsAppOwnedSidebarButton: false
         ) == .systemOwned)
-        #expect(!VideoToolbarPolicy.removesSystemSidebarButton(
-            shell: .workspace,
-            isVideoDetail: false,
-            supportsAppOwnedSidebarButton: false
-        ))
         #expect(!VideoToolbarPolicy.showsSidebarButton(
             shell: .workspace,
             isVideoDetail: false,
@@ -103,11 +93,6 @@ struct VideoToolbarPolicyTests {
                 isVideoDetail: true,
                 supportsAppOwnedSidebarButton: supportsAppOwnedSidebarButton
             ) == .appOwned)
-            #expect(VideoToolbarPolicy.removesSystemSidebarButton(
-                shell: .workspace,
-                isVideoDetail: true,
-                supportsAppOwnedSidebarButton: supportsAppOwnedSidebarButton
-            ))
             #expect(!VideoToolbarPolicy.showsSidebarButton(
                 shell: .workspace,
                 isVideoDetail: true,
@@ -128,11 +113,6 @@ struct VideoToolbarPolicyTests {
             isVideoDetail: true,
             supportsAppOwnedSidebarButton: true
         ) == .none)
-        #expect(!VideoToolbarPolicy.removesSystemSidebarButton(
-            shell: .phone,
-            isVideoDetail: true,
-            supportsAppOwnedSidebarButton: true
-        ))
         #expect(!VideoToolbarPolicy.showsSidebarButton(
             shell: .phone,
             isVideoDetail: true,

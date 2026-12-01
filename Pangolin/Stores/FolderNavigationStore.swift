@@ -335,10 +335,6 @@ class FolderNavigationStore {
         selectedSidebarItem = .projects
     }
     // MARK: - Navigation
-    func navigateToFolder(_ folderID: UUID) {
-        navigationPath.append(folderID)
-        currentFolderID = folderID
-    }
     func selectVideo(_ video: Video) {
         selectedVideo = video
     }

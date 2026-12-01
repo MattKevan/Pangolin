@@ -31,6 +31,16 @@
 
 ## Priority: Medium (modernization / platform-native)
 
+- [ ] **Subtitles are imported but never displayed.** `SubtitleMatcher` and
+      `VideoImporter.importSubtitle` store them on `Video.subtitles`, and
+      `VideoPlayerViewModel` has a complete composition path (SRT→VTT conversion,
+      legible-track insertion, forced/selected subtitle handling), but nothing ever
+      sets `selectedSubtitle` — there is no picker — so that path never runs. Kept
+      deliberately on 2026-12-01 instead of being deleted as dead code, pending a
+      task to display them. When wiring it: the VTT cache in `legibleAsset(for:)` is
+      keyed on the subtitle file's basename, so two videos with same-named subtitle
+      files share one cached conversion, and a corrected SRT is never regenerated.
+
 - [x] **`os.Logger` sweep:** done in `a216af3` — all 193 `print()` calls replaced with
       per-subsystem `Logger`s (`Utilities/Logging.swift`); error/warning/info levels from
       the diagnostic prefix; print-only error paths now visible in Console.app.

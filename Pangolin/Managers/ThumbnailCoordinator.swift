@@ -704,13 +704,6 @@ final class ThumbnailCoordinator {
         })
     }
 
-    func cancelAndWaitAll(for libraryID: UUID) async {
-        let videoIDs = activeVideoIDs(for: libraryID)
-        for videoID in videoIDs {
-            await cancelAndWait(videoID: videoID)
-        }
-    }
-
     #if DEBUG
     func debugWaiterCounts(for videoID: UUID) -> (leases: Int, observers: Int) {
         waiterGroups[videoID]?.debugCounts ?? (0, 0)

@@ -125,7 +125,6 @@
 		6E2995B427F3129F0B67DCD5 /* NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B611BB84647CA843D18BC3 /* NotificationNames.swift */; };
 		6E44CBB3659D6CEC11063FD8 /* ContentTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23429E992895DE201E2610C1 /* ContentTransfer.swift */; };
 		6FFB415CB751C085C4348C09 /* SpeechTranscriptionService+Flashcards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 435B19BB539D10DF5FE57A17 /* SpeechTranscriptionService+Flashcards.swift */; };
-		711E0DF818FCB5CD37FCDB0E /* FolderOutlineRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF1956461F145BF4A555D6F /* FolderOutlineRow.swift */; };
 		71331E0C74A901DF7A4765CD /* ProjectsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B330D3BE49BB01DC8BAF701E /* ProjectsListView.swift */; };
 		72D7765CD0E0C808260BC3D8 /* FlashcardDeck.swift in Sources */ = {isa = PBXBuildFile; fileRef = D371D926B3F7AE8BE35CC922 /* FlashcardDeck.swift */; };
 		72F0399CFA145FA2E346F611 /* VideoInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1BE5070664320957B635ECC /* VideoInfoView.swift */; };
@@ -275,7 +274,6 @@
 		F80BF1985F25AC8076A1BE06 /* VideoPresentationFrameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C89C9AECDD53743EEF15DA29 /* VideoPresentationFrameController.swift */; };
 		F84A0D82CFD2B6F232B80FDF /* ThumbnailCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C959C2624799003EBCD37F8 /* ThumbnailCoordinatorTests.swift */; };
 		F8873EF68C10FED401292766 /* VideoPresentationFrameUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 750434AF20EE1CD1F4E0DB94 /* VideoPresentationFrameUpdateTests.swift */; };
-		F9B841C4C410F7C86B8C6765 /* FolderOutlineRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAF1956461F145BF4A555D6F /* FolderOutlineRow.swift */; };
 		F9DDE86BA8D9D5CF930CC648 /* DeviceStoragePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8F76CD1EB183F948FB03893 /* DeviceStoragePreferences.swift */; };
 		FA42F0180ADD4D55D1670AB9 /* SpeechTranscriptionService+Summarization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20C594D522302EEB3FF435B4 /* SpeechTranscriptionService+Summarization.swift */; };
 		FC2009BA0B6F2CFCAD1BCEC7 /* VideoPlayerWithPosterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AB79366C9C180F9583DB911 /* VideoPlayerWithPosterView.swift */; };
@@ -444,7 +442,6 @@
 		D0494EEFBA9CEA95212F8DA3 /* VideoModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoModel.swift; sourceTree = "<group>"; };
 		D371D926B3F7AE8BE35CC922 /* FlashcardDeck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardDeck.swift; sourceTree = "<group>"; };
 		D62442D85F5ED8BBC00F0732 /* VideoPlaybackPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPlaybackPolicyTests.swift; sourceTree = "<group>"; };
-		DAF1956461F145BF4A555D6F /* FolderOutlineRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderOutlineRow.swift; sourceTree = "<group>"; };
 		DBA2EF5EFABCACED3FB79E96 /* TimedTranscript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimedTranscript.swift; sourceTree = "<group>"; };
 		DDC54AB0734EFC82F6031500 /* FlashcardDeckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlashcardDeckTests.swift; sourceTree = "<group>"; };
 		E05050F542E21D05DF70622A /* VideoPagePreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPagePreferencesTests.swift; sourceTree = "<group>"; };
@@ -491,7 +488,6 @@
 			isa = PBXGroup;
 			children = (
 				9F9329B526137D7325808278 /* AllVideosImportDropModifier.swift */,
-				DAF1956461F145BF4A555D6F /* FolderOutlineRow.swift */,
 				403FC129208DEA29D228541A /* SmartFolderTablePane.swift */,
 			);
 			path = FolderContent;
@@ -1100,7 +1096,6 @@
 				0FB9FA090E610A75F89E82D7 /* FolderNavigationStore+FolderManagement.swift in Sources */,
 				C197AF55AB22A2F4940015F9 /* FolderNavigationStore+Types.swift in Sources */,
 				A87115296EC7BCB4E0E4D051 /* FolderNavigationStore.swift in Sources */,
-				F9B841C4C410F7C86B8C6765 /* FolderOutlineRow.swift in Sources */,
 				45A2508BC3053408F3C51029 /* FolderTransfer.swift in Sources */,
 				644135DAA4353AD235797257 /* HierarchicalContent.swift in Sources */,
 				16E6057AB298EC5127CE6836 /* ImportDuplicatePolicy.swift in Sources */,
@@ -1222,7 +1217,6 @@
 				1E0893913FA0BF144415458F /* FolderNavigationStore+FolderManagement.swift in Sources */,
 				46A04321129F706630D2693B /* FolderNavigationStore+Types.swift in Sources */,
 				B28AD62700ED92497C67CCBD /* FolderNavigationStore.swift in Sources */,
-				711E0DF818FCB5CD37FCDB0E /* FolderOutlineRow.swift in Sources */,
 				E39723C75731C18B1FEACC23 /* FolderTransfer.swift in Sources */,
 				751316CA05FC90461F64B1CA /* HierarchicalContent.swift in Sources */,
 				4C35D70B8E44D6F1397FC450 /* ImportDuplicatePolicy.swift in Sources */,
