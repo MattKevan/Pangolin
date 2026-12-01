@@ -1,0 +1,38 @@
+name: Lint
+
+# Kept off the push path: installing SwiftLint and Periphery from Homebrew adds
+# minutes to every run, and the pull-request workflow is deliberately a single
+# runner acquisition. Run this on demand, or weekly to catch drift.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CODE_SIGNING_ALLOWED: NO
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: brew install swiftlint periphery
+
+      # Errors fail the build; warnings are the ratchet. Today that means
+      # force_unwrapping, force_cast and force_try are hard gates, while the
+      # remaining oversized-file warnings stay advisory.
+      - name: SwiftLint
+        run: swiftlint lint
+
+      # Report only until the unused-declaration count is near zero. Most
+      # remaining hits are SwiftUI @State read through a binding.
+      - name: Periphery (report only)
+        run: periphery scan --format github-actions || true

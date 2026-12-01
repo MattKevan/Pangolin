@@ -4,55 +4,35 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: quality-gates-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  # Signing is unavailable on CI runners; every job builds and tests unsigned.
+  # Signing is unavailable on CI runners; every build and test is unsigned.
   CODE_SIGNING_ALLOWED: NO
 
 jobs:
-  static-quality-gates:
-    name: Static quality gates
+  # One macOS job per push on purpose. Hosted macOS runners are capacity
+  # constrained, and a fan-out of five jobs means five separate acquisitions
+  # that can each sit in the queue. Sequential steps cost a little wall time
+  # and remove that failure mode.
+  verify:
+    name: Verify
     runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Run quality gates
-        run: ./scripts/quality_gates.sh
-
-  lint:
-    name: Lint
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install tools
-        run: brew install swiftlint periphery
-
-      # Errors fail the build; warnings are the ratchet. Today that means
-      # force_unwrapping, force_cast and force_try are hard gates, while the
-      # remaining oversized-file warnings stay advisory.
-      - name: SwiftLint
-        run: swiftlint lint
-
-      # Report only until the unused-declaration count is near zero. Many of
-      # the remaining hits are SwiftUI @State read through a binding.
-      - name: Periphery (report only)
-        run: periphery scan --format github-actions || true
-
-  build-macos:
-    name: Build (macOS)
-    runs-on: macos-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
       - name: Show toolchain
         run: xcodebuild -version
 
-      - name: Build
+      - name: Static quality gates
+        run: ./scripts/quality_gates.sh
+
+      - name: Build (macOS, App Store target)
         run: |
           xcodebuild build \
             -project Pangolin.xcodeproj \
@@ -61,9 +41,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       # The direct-download variant shares the sources but defines
-      # REMOTE_DOWNLOAD and carries the vendored runtime. Build it too, or the
-      # gated code paths rot without anyone noticing.
-      - name: Build (direct download)
+      # REMOTE_DOWNLOAD and carries the vendored runtime in local builds.
+      # Building it here stops the gated code paths rotting.
+      - name: Build (macOS, direct download)
         run: |
           xcodebuild build \
             -project Pangolin.xcodeproj \
@@ -71,34 +51,8 @@ jobs:
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO
 
-  build-ios:
-    name: Build (iOS Simulator)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Show toolchain
-        run: xcodebuild -version
-
-      - name: Build
-        run: |
-          xcodebuild build \
-            -project Pangolin.xcodeproj \
-            -scheme Pangolin \
-            -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO
-
-  unit-tests:
-    name: Unit tests
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Show toolchain
-        run: xcodebuild -version
-
       # UI tests need a signed, foreground-capable app and are not run here.
-      - name: Run unit tests
+      - name: Unit tests
         run: |
           xcodebuild test \
             -project Pangolin.xcodeproj \
@@ -106,6 +60,14 @@ jobs:
             -destination 'platform=macOS' \
             -only-testing:PangolinTests \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build (iOS Simulator)
+        run: |
+          xcodebuild build \
+            -project Pangolin.xcodeproj \
+            -scheme Pangolin \
+            -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Upload test results
