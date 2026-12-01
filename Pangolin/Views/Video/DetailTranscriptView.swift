@@ -372,19 +372,7 @@ struct MergedTranscriptView: View {
             return false
         }
 
-        return normalizedLanguageCode(for: translatedLanguage) == normalizedLanguageCode(for: preferredTranslationLocaleIdentifier)
-    }
-
-    private func normalizedLanguageCode(for identifier: String) -> String? {
-        let locale = Locale(identifier: identifier)
-        if let code = locale.language.languageCode?.identifier {
-            return code.lowercased()
-        }
-
-        return identifier
-            .split(whereSeparator: { $0 == "-" || $0 == "_" })
-            .first
-            .map { String($0).lowercased() }
+        return LanguageCode.normalized( translatedLanguage) == LanguageCode.normalized( preferredTranslationLocaleIdentifier)
     }
 
     private func updateActiveParagraph(for time: TimeInterval) {

@@ -120,7 +120,7 @@ struct TranscriptionControlsInspectorPane: View {
         let trimmed = preferredTranslationLocaleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return translationLocales.first(where: { $0.identifier == trimmed })
-            ?? translationLocales.first(where: { normalizedLanguageCode(for: $0.identifier) == normalizedLanguageCode(for: trimmed) })
+            ?? translationLocales.first(where: { LanguageCode.normalized( $0.identifier) == LanguageCode.normalized( trimmed) })
     }
     private var canStartTranscription: Bool {
         !isTranscriptionActive
@@ -186,19 +186,11 @@ struct TranscriptionControlsInspectorPane: View {
             return false
         }
 
-        return normalizedLanguageCode(for: translatedLanguage) == normalizedLanguageCode(for: preferredTranslationLocale.identifier)
+        return LanguageCode.normalized( translatedLanguage) == LanguageCode.normalized( preferredTranslationLocale.identifier)
     }
 
     private var hasMatchingTranslation: Bool {
         shouldPreferTranslation && !(video.translatedText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty
-    }
-
-    private func normalizedLanguageCode(for identifier: String) -> String? {
-        let locale = Locale(identifier: identifier)
-        if let code = locale.language.languageCode?.identifier {
-            return code.lowercased()
-        }
-        return identifier.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map { String($0).lowercased() }
     }
 
     private func refreshControls() async {

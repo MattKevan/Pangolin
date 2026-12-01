@@ -105,19 +105,12 @@ extension SpeechTranscriptionService {
             return false
         }
 
-        guard let transcriptLanguageCode = normalizedLanguageCode(from: Locale(identifier: transcriptLanguageIdentifier)),
-              let systemLanguageCode = normalizedLanguageCode(from: .autoupdatingCurrent) else {
+        guard let transcriptLanguageCode = LanguageCode.normalized( Locale(identifier: transcriptLanguageIdentifier)),
+              let systemLanguageCode = LanguageCode.normalized( .autoupdatingCurrent) else {
             return false
         }
 
         return transcriptLanguageCode != systemLanguageCode
-    }
-
-    nonisolated func normalizedLanguageCode(from locale: Locale) -> String? {
-        let code = locale.language.languageCode?.identifier
-            ?? locale.identifier.split(separator: "-").first.map(String.init)
-            ?? locale.identifier.split(separator: "_").first.map(String.init)
-        return code?.lowercased()
     }
 
     func generateFlashcardCandidates(

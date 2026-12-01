@@ -227,14 +227,6 @@ struct FlashcardPipelineTests {
         #expect(service.flashcardBatches(from: [firstEntry, secondEntry, thirdEntry], maxCharactersPerBatch: 100).count == 1)
     }
 
-    @Test("normalizedLanguageCode reduces identifiers to a lowercase language code")
-    func normalizedLanguageCodeExtraction() {
-        let service = SpeechTranscriptionService()
-        #expect(service.normalizedLanguageCode(from: Locale(identifier: "en-US")) == "en")
-        #expect(service.normalizedLanguageCode(from: Locale(identifier: "fr_FR")) == "fr")
-        #expect(service.normalizedLanguageCode(from: Locale(identifier: "pt-BR")) == "pt")
-    }
-
     @Test("extractJSONCodeBlock returns the fenced body and nil without a fence")
     func jsonCodeBlockExtraction() {
         let service = SpeechTranscriptionService()

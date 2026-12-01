@@ -613,24 +613,13 @@ struct VideoPagePreferences {
             return exactMatch
         }
 
-        guard let expectedLanguageCode = normalizedLanguageCode(for: identifier) else {
+        guard let expectedLanguageCode = LanguageCode.normalized( identifier) else {
             return nil
         }
 
         return supportedLocaleIdentifiers.first {
-            normalizedLanguageCode(for: $0) == expectedLanguageCode
+            LanguageCode.normalized( $0) == expectedLanguageCode
         }
     }
 
-    private static func normalizedLanguageCode(for identifier: String) -> String? {
-        let locale = Locale(identifier: identifier)
-        if let languageCode = locale.language.languageCode?.identifier {
-            return languageCode.lowercased()
-        }
-
-        return identifier
-            .split(whereSeparator: { $0 == "-" || $0 == "_" })
-            .first
-            .map { String($0).lowercased() }
-    }
 }

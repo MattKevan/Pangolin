@@ -676,8 +676,8 @@ extension ProcessingQueueManager {
             return hasFlashcardsArtifact(for: video)
         }
         if task.type == .translate, let target = task.targetLocaleIdentifier, let video = fetchVideo(for: task) {
-            let targetLanguageCode = normalizedLanguageCode(from: Locale(identifier: target))
-            let translatedLanguageCode = video.translatedLanguage.map { normalizedLanguageCode(from: Locale(identifier: $0)) } ?? nil
+            let targetLanguageCode = LanguageCode.normalized( Locale(identifier: target))
+            let translatedLanguageCode = video.translatedLanguage.map { LanguageCode.normalized( Locale(identifier: $0)) } ?? nil
             if targetLanguageCode == translatedLanguageCode,
                let translatedLanguage = video.translatedLanguage,
                let text = video.translatedText, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -746,8 +746,8 @@ extension ProcessingQueueManager {
     func hasSystemLanguageTranslation(for video: Video) -> Bool {
         guard let translatedLanguage = video.translatedLanguage,
               !translatedLanguage.isEmpty,
-              let translatedLanguageCode = normalizedLanguageCode(from: Locale(identifier: translatedLanguage)),
-              let systemLanguageCode = normalizedLanguageCode(from: .autoupdatingCurrent),
+              let translatedLanguageCode = LanguageCode.normalized( Locale(identifier: translatedLanguage)),
+              let systemLanguageCode = LanguageCode.normalized( .autoupdatingCurrent),
               translatedLanguageCode == systemLanguageCode,
               let translatedText = video.translatedText,
               !translatedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -798,8 +798,8 @@ extension ProcessingQueueManager {
         }
 
         let transcriptLocale = resolvedTranscriptLocale(for: video)
-        let transcriptLanguageCode = transcriptLocale.flatMap(normalizedLanguageCode)
-        let systemLanguageCode = normalizedLanguageCode(from: .autoupdatingCurrent)
+        let transcriptLanguageCode = transcriptLocale.flatMap(LanguageCode.normalized)
+        let systemLanguageCode = LanguageCode.normalized( .autoupdatingCurrent)
 
         guard let transcriptLanguageCode, let systemLanguageCode else {
             return false
@@ -822,13 +822,6 @@ extension ProcessingQueueManager {
         }
 
         return Locale(identifier: transcript.localeIdentifier)
-    }
-
-    func normalizedLanguageCode(from locale: Locale) -> String? {
-        let code = locale.language.languageCode?.identifier
-            ?? locale.identifier.split(separator: "-").first.map(String.init)
-            ?? locale.identifier.split(separator: "_").first.map(String.init)
-        return code?.lowercased()
     }
 
     func preferredAutoTranslationLocale() -> Locale? {
