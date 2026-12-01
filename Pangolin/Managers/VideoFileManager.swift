@@ -815,9 +815,24 @@ func cancelDownload(for video: Video) {
         return nil
     }
 
+    /// Resolved once per session: `url(forUbiquityContainerIdentifier:)` can
+    /// consult the iCloud daemon, and this is read from the transfer-state poll
+    /// every couple of seconds. Only a resolved container is cached, because
+    /// iCloud may become available after launch.
+    @ObservationIgnored private var cachedUbiquitousRoot: URL?
+
     private func ubiquitousRootURL() -> URL? {
-        fileManager.url(forUbiquityContainerIdentifier: cloudContainerIdentifier)
-            ?? fileManager.url(forUbiquityContainerIdentifier: nil)
+        if let cachedUbiquitousRoot {
+            return cachedUbiquitousRoot
+        }
+
+        guard let url = fileManager.url(forUbiquityContainerIdentifier: cloudContainerIdentifier)
+                ?? fileManager.url(forUbiquityContainerIdentifier: nil) else {
+            return nil
+        }
+
+        cachedUbiquitousRoot = url
+        return url
     }
 
     private func localStagingURL(for video: Video) -> URL? {
