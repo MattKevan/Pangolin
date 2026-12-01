@@ -797,31 +797,30 @@ extension ProcessingQueueManager {
             return false
         }
 
-        let transcriptLocale = resolvedTranscriptLocale(for: video)
-        let transcriptLanguageCode = transcriptLocale.flatMap(LanguageCode.normalized)
-        let systemLanguageCode = LanguageCode.normalized( .autoupdatingCurrent)
-
-        guard let transcriptLanguageCode, let systemLanguageCode else {
-            return false
-        }
-
-        return transcriptLanguageCode != systemLanguageCode
+        return TranscriptionLanguagePolicy.shouldAutoTranslate(
+            transcriptLanguageCode: resolvedTranscriptLocale(for: video).flatMap(LanguageCode.normalized),
+            systemLanguageCode: LanguageCode.normalized(.autoupdatingCurrent)
+        )
     }
 
     func resolvedTranscriptLocale(for video: Video) -> Locale? {
-        if let transcriptLanguageIdentifier = video.transcriptLanguage,
-           !transcriptLanguageIdentifier.isEmpty {
-            return Locale(identifier: transcriptLanguageIdentifier)
-        }
+        let timedTranscriptLocaleIdentifier: String? = {
+            guard let timedURL = LibraryManager.shared.textArtifacts.existingTimedTranscriptURL(for: video),
+                  FileManager.default.fileExists(atPath: timedURL.path),
+                  let transcript = try? LibraryManager.shared.textArtifacts.readTimedTranscript(from: timedURL) else {
+                return nil
+            }
+            return transcript.localeIdentifier
+        }()
 
-        guard let timedURL = LibraryManager.shared.textArtifacts.existingTimedTranscriptURL(for: video),
-              FileManager.default.fileExists(atPath: timedURL.path),
-              let transcript = try? LibraryManager.shared.textArtifacts.readTimedTranscript(from: timedURL),
-              !transcript.localeIdentifier.isEmpty else {
+        guard let identifier = TranscriptionLanguagePolicy.transcriptLocaleIdentifier(
+            stored: video.transcriptLanguage,
+            timedTranscriptLocaleIdentifier: timedTranscriptLocaleIdentifier
+        ) else {
             return nil
         }
 
-        return Locale(identifier: transcript.localeIdentifier)
+        return Locale(identifier: identifier)
     }
 
     func preferredAutoTranslationLocale() -> Locale? {
