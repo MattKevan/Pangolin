@@ -359,135 +359,6 @@ extension ProcessingQueueManager {
 
     // MARK: - Helpers
 
-    func enqueueThumbnailTask(for video: Video, force: Bool) {
-        guard let id = video.id,
-              let libraryID = video.library?.id,
-              !closingThumbnailLibraryIDs.contains(libraryID),
-              ThumbnailWorkPolicy.needsGeneration(
-                  data: video.thumbnailData,
-                  version: video.thumbnailGenerationVersion,
-                  force: force
-              ) else { return }
-
-        enqueueValidatedThumbnailTask(
-            videoID: id,
-            libraryID: libraryID,
-            itemName: video.title ?? video.fileName,
-            force: force
-        )
-    }
-
-    func enqueueValidatedThumbnailTask(
-        videoID: UUID,
-        libraryID: UUID,
-        itemName: String?,
-        force: Bool
-    ) {
-        guard !closingThumbnailLibraryIDs.contains(libraryID) else { return }
-        let existingTasks = thumbnailTasks(for: videoID, libraryID: libraryID)
-        let existing = existingTasks.first(where: { $0.status.isActive }) ?? existingTasks.first
-        switch ThumbnailTaskEnqueuePolicy.action(existingStatus: existing?.status, force: force) {
-        case .coalesce:
-            return
-        case .replace:
-            if existingTasks.contains(where: { $0.status.isActive }) {
-                ThumbnailCoordinator.shared.cancel(videoID: videoID)
-            }
-            for existingTask in existingTasks {
-                removeTask(existingTask)
-            }
-        case .enqueue:
-            break
-        }
-
-        let task = ProcessingTask(
-            videoID: videoID,
-            libraryID: libraryID,
-            type: .generateThumbnail,
-            itemName: itemName,
-            force: force
-        )
-        processingQueue.addTask(task)
-    }
-
-    func thumbnailTasks(for videoID: UUID, libraryID: UUID) -> [ProcessingTask] {
-        processingQueue.tasks.filter {
-            $0.videoID == videoID
-                && $0.type == .generateThumbnail
-                && ($0.libraryID == libraryID || $0.libraryID == nil)
-        }
-    }
-
-    func startThumbnailReconciliationScan(for libraryID: UUID) {
-        guard !closingThumbnailLibraryIDs.contains(libraryID),
-              LibraryManager.shared.isLibraryOpen,
-              LibraryManager.shared.currentLibrary?.id == libraryID,
-              let persistentStoreCoordinator = LibraryManager.shared.viewContext?.persistentStoreCoordinator else { return }
-
-        if thumbnailReconciliationScanTask != nil {
-            thumbnailReconciliationRescanLibraryID = libraryID
-            if thumbnailReconciliationScanLibraryID != libraryID {
-                thumbnailReconciliationScanTask?.cancel()
-            }
-            return
-        }
-
-        let token = UUID()
-        thumbnailReconciliationScanLibraryID = libraryID
-        thumbnailReconciliationScanToken = token
-        thumbnailReconciliationScanTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            let ids = (try? await ThumbnailReconciliationScanner().videoIDsNeedingGeneration(
-                libraryID: libraryID,
-                persistentStoreCoordinator: persistentStoreCoordinator
-            )) ?? []
-            guard !Task.isCancelled,
-                  !self.closingThumbnailLibraryIDs.contains(libraryID),
-                  LibraryManager.shared.isLibraryOpen,
-                  LibraryManager.shared.currentLibrary?.id == libraryID else {
-                self.finishThumbnailReconciliationScan(libraryID: libraryID, token: token)
-                return
-            }
-            self.enqueueValidatedThumbnailIDs(ids, libraryID: libraryID)
-            self.finishThumbnailReconciliationScan(libraryID: libraryID, token: token)
-        }
-    }
-
-    func enqueueValidatedThumbnailIDs(_ videoIDs: [UUID], libraryID: UUID) {
-        guard !closingThumbnailLibraryIDs.contains(libraryID),
-              !videoIDs.isEmpty,
-              let context = LibraryManager.shared.viewContext else { return }
-        let request = Video.fetchRequest()
-        request.predicate = NSPredicate(
-            format: "id IN %@ AND library.id == %@",
-            videoIDs,
-            libraryID as CVarArg
-        )
-        let videos = fetchOrLog(request, in: context)
-        for video in videos {
-            guard let videoID = video.id else { continue }
-            enqueueValidatedThumbnailTask(
-                videoID: videoID,
-                libraryID: libraryID,
-                itemName: video.title ?? video.fileName,
-                force: false
-            )
-        }
-        startProcessingIfNeeded()
-    }
-
-    func finishThumbnailReconciliationScan(libraryID: UUID, token: UUID) {
-        guard thumbnailReconciliationScanToken == token else { return }
-        thumbnailReconciliationScanTask = nil
-        thumbnailReconciliationScanLibraryID = nil
-        thumbnailReconciliationScanToken = nil
-        let pendingLibraryID = thumbnailReconciliationRescanLibraryID
-        thumbnailReconciliationRescanLibraryID = nil
-        if let pendingLibraryID {
-            startThumbnailReconciliationScan(for: pendingLibraryID)
-        }
-    }
-
     func ensureDependencies(for video: Video, type: ProcessingTaskType) {
         guard type != .generateThumbnail else { return }
         guard let id = video.id else { return }
@@ -833,7 +704,7 @@ extension ProcessingQueueManager {
     }
 
     /// Fetches, logging a failure instead of treating it as "no results".
-    private func fetchOrLog<Result: NSFetchRequestResult>(
+    func fetchOrLog<Result: NSFetchRequestResult>(
         _ request: NSFetchRequest<Result>,
         in context: NSManagedObjectContext
     ) -> [Result] {

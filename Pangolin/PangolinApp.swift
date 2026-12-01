@@ -154,7 +154,7 @@ struct PangolinApp: App {
         Task {
             do {
                 let library = try await libraryManager.smartStartup()
-                await StoragePolicyManager.shared.scheduleAutomaticPolicyApply(for: library)
+                StoragePolicyManager.shared.scheduleAutomaticPolicyApply(for: library)
             } catch {
                 Logger.app.error("APP: Startup failed: \(error)")
                 libraryManager.error = (error as? LibraryError) ?? .unexpected(error)
