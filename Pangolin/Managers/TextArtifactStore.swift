@@ -236,6 +236,13 @@ final class TextArtifactStore {
     }
 
     nonisolated func readJSON<Value: Decodable>(_ type: Value.Type, from url: URL) throws -> Value {
+        try Self.decodeJSON(type, from: url)
+    }
+
+    /// Shared with callers that decode artifacts off the main actor. The store
+    /// stays main-actor isolated because it reads per-device configuration; the
+    /// decoding itself holds no state.
+    nonisolated static func decodeJSON<Value: Decodable>(_ type: Value.Type, from url: URL) throws -> Value {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode(type, from: Data(contentsOf: url))

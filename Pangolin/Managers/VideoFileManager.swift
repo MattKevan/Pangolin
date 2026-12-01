@@ -145,6 +145,10 @@ class VideoFileManager {
             clearFailure(for: videoID)
             _ = await refreshTransferState(for: video)
             beginTracking(video: video)
+            // The file now lives at the cloud path; committing here means a crash
+            // cannot leave the library record pointing at a staging file that the
+            // move removed.
+            video.managedObjectContext?.persistPendingChanges("cloud upload")
         } catch {
             markTransferFailure(for: video, operation: .upload, message: error.localizedDescription)
             throw VideoFileError.uploadFailed(error.localizedDescription)
@@ -169,6 +173,7 @@ class VideoFileManager {
             video.fileAvailabilityState = VideoFileStatus.local.rawValue
             _ = await refreshTransferState(for: video)
             beginTracking(video: video)
+            video.managedObjectContext?.persistPendingChanges("cloud replacement")
 
             let timeout = Date().addingTimeInterval(300)
             while Date() < timeout {
@@ -263,6 +268,7 @@ class VideoFileManager {
                 clearFailure(for: id)
             }
             setTransferState(.inCloudOnly, for: video)
+            video.managedObjectContext?.persistPendingChanges("offload to iCloud")
             return result
         } catch {
             markTransferFailure(for: video, operation: .offload, message: error.localizedDescription)

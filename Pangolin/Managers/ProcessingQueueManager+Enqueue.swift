@@ -39,7 +39,20 @@ extension ProcessingQueueManager {
                 type: .importVideo,
                 itemName: fileURL.lastPathComponent
             )
-            processingQueue.addTask(task)
+
+            switch processingQueue.addTask(task) {
+            case .added:
+                break
+            case .duplicate(let existing):
+                // A finished attempt for the same file must not block a fresh
+                // import; an in-flight one already covers this drop.
+                guard !existing.status.isActive else {
+                    Logger.queue.debug("QUEUE: Import already queued for \(fileURL.lastPathComponent)")
+                    continue
+                }
+                removeTask(existing)
+                processingQueue.addTask(task)
+            }
         }
 
         if plan.videoFiles.isEmpty {
@@ -62,7 +75,7 @@ extension ProcessingQueueManager {
             switch existing.status {
             case .failed, .cancelled, .completed:
                 Logger.queue.info("QUEUE: Removing previous \(existing.status.rawValue) remote download task for same URL")
-                processingQueue.removeTask(existing)
+                removeTask(existing)
             case .pending, .waitingForDependencies, .processing, .paused:
                 throw TaskFailure(message: "This URL is already in the download queue.")
             }
@@ -276,12 +289,12 @@ extension ProcessingQueueManager {
                 ensureDependencies(for: video, type: type)
                 if let existing = processingQueue.taskForVideo(id, type: type) {
                     if force {
-                        processingQueue.removeTask(existing)
+                        removeTask(existing)
                     } else if shouldKeepExistingTask(existing, videoID: id, type: type) {
                         continue
                     } else {
                         // Remove stale/non-blocking historical task and enqueue a fresh one.
-                        processingQueue.removeTask(existing)
+                        removeTask(existing)
                     }
                 }
                 let task = ProcessingTask(

@@ -60,14 +60,42 @@
 
 ## Priority: Low / polish
 
+- [ ] **Search scalability, if it matters later:** `CONTAINS[cd]` cannot use a B-tree
+      index, so the model's existing fetch indexes do not help the text search — it
+      is off the main actor now, but still a full scan. A real fix needs FTS5 or
+      Spotlight. Two traps: adding an index to the model would not help, and adding a
+      unique constraint on `id` would break CloudKit sync (the container rejects
+      unique constraints).
 - [ ] **Hover affordance on project cards (macOS):** `.plain` button gives no hover feedback.
 - [ ] **iPadOS multi-select / edit mode for the projects grid** (Files-style) — optional.
-- [ ] **`quality_gates.sh` doesn't run the test suite** — add a macOS test job.
+- [x] **`quality_gates.sh` doesn't run the test suite:** closed 2026-11-30 — the
+      workflow now also builds macOS + iOS Simulator and runs `PangolinTests`
+      (`only-testing`, UI tests excluded: they need a signed foreground app).
+      If the runner's Xcode predates the macOS 26 SDK, pin the toolchain there.
 - [ ] **`ImportProgressView`/`VideoDropDelegate` were deleted as dead code** — if bulk import
       progress UI is desired, rebuild it on the live `enqueueImport` path.
 
 ## Done (record)
 
+- 2026-12-01 — search off the main actor: the `CONTAINS[cd]` scan runs on a
+      private-queue context, and evidence building (timed-transcript file reads,
+      chunking, matching) runs detached over value snapshots. `SearchEvidenceBuilder`
+      no longer touches `Video` or the main-actor `TextArtifactStore`; rows are
+      assembled on main from a primary-key lookup. Published rows are dropped when the
+      library changes instead of retaining managed objects across a stack teardown.
+      Tests: `SearchEvidenceBuilderTests` plus a pipeline test in `LibraryManagerTests`
+      (351 total).
+- 2026-11-30 — correctness pass:
+      playback position, play count and last-played now commit at their boundaries
+      (pause, seek, video change, end of playback, app resign/terminate) instead of
+      only if an unrelated save happened; cloud file paths commit right after the
+      move, so a crash mid-import batch cannot orphan a record; `addTask` returns an
+      `EnqueueResult` and a duplicate import is reported instead of silently dropped;
+      removing an active task cancels its work; the four AI flows throw instead of
+      signalling through `errorMessage`, so a refused claim can no longer be scored as
+      completed; `runProcess` has a timeout and honours task cancellation.
+      New tests: `ProcessingQueueTests`, `RemoteVideoDownloadProcessTests`, and a
+      playback flush test in `LibraryManagerTests` (343 total).
 - 2026-08-05 `4181744` — race-safe AI flows/downloads/imports + dead-code removal (audit C1/H1/H2/H4, §2).
 - 2026-08-05 `8add32c` — FolderNavigationStore → `@Observable` (atomic, per plan deviation).
 - 2026-08-05 `e5ec72b` — `contentRevision` refresh fix for method-driven views (rename-in-place bug).

@@ -298,11 +298,14 @@ class ProcessingQueueManager {
         }
     }
 
+    /// Removes a task from the queue and stops any work it still owns.
+    ///
+    /// `ProcessingQueue.removeTask` only mutates queue bookkeeping, so removing a
+    /// task that is mid-flight would otherwise leave its transcription or
+    /// download running to completion after the caller replaced it.
     func removeTask(_ task: ProcessingTask) {
-        if task.type == .generateThumbnail,
-           task.status.isActive,
-           let videoID = task.videoID {
-            ThumbnailCoordinator.shared.cancel(videoID: videoID)
+        if task.status.isActive {
+            cancelTask(task)
         }
         processingQueue.removeTask(task)
     }

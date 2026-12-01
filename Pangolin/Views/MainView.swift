@@ -4,11 +4,16 @@ import os
 import SwiftUI
 import CoreData
 
+#if os(macOS)
+import AppKit
+#endif
+
 struct MainView: View {
     @Environment(LibraryManager.self) var libraryManager: LibraryManager
     @Environment(LibraryActions.self) private var libraryActions: LibraryActions
     @Environment(VideoFileManager.self) var videoFileManager: VideoFileManager
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     let folderStore: FolderNavigationStore
     @State private var searchManager = SearchManager()
     @State private var playerViewModel = VideoPlayerViewModel()
@@ -60,6 +65,21 @@ struct MainView: View {
             .onChange(of: folderStore.currentDetailSurface) { _, _ in
                 synchronizeVideoSelection()
             }
+            .onChange(of: scenePhase) { _, phase in
+                // Nothing else saves playback state, so the position would be lost
+                // when the app leaves the foreground or quits.
+                if phase != .active {
+                    playerViewModel.persistPlaybackStateNow()
+                }
+            }
+            #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+                playerViewModel.persistPlaybackStateNow()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                playerViewModel.persistPlaybackStateNow()
+            }
+            #endif
     }
 
     private func synchronizeVideoSelection() {

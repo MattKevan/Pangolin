@@ -3,6 +3,14 @@ import Foundation
 @MainActor
 @Observable
 class ProcessingQueue {
+    /// Outcome of `addTask`. The queue only ever holds one task per
+    /// `ProcessingTask.uniqueKey`, so a second add is a no-op unless the caller
+    /// explicitly clears the existing one first.
+    enum EnqueueResult {
+        case added
+        case duplicate(ProcessingTask)
+    }
+
     private(set) var tasks: [ProcessingTask] = []
     private(set) var isProcessing = false
     private(set) var isPaused = false
@@ -45,12 +53,16 @@ class ProcessingQueue {
     
     // MARK: - Task Management
     
-    func addTask(_ task: ProcessingTask) {
+    @discardableResult
+    func addTask(_ task: ProcessingTask) -> EnqueueResult {
         // Check if task already exists for this video and type
-        if !tasks.contains(where: { $0.uniqueKey == task.uniqueKey }) {
-            tasks.append(task)
-            updateTaskDependencies()
+        if let existing = tasks.first(where: { $0.uniqueKey == task.uniqueKey }) {
+            return .duplicate(existing)
         }
+
+        tasks.append(task)
+        updateTaskDependencies()
+        return .added
     }
     
     func removeTask(_ task: ProcessingTask) {

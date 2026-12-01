@@ -111,9 +111,11 @@ final class LibraryManager {
             if canonical.createdDate == nil {
                 canonical.createdDate = duplicate.createdDate
             }
-            if let duplicateLastOpened = duplicate.lastOpenedDate,
-               canonical.lastOpenedDate == nil || duplicateLastOpened > canonical.lastOpenedDate! {
-                canonical.lastOpenedDate = duplicateLastOpened
+            if let duplicateLastOpened = duplicate.lastOpenedDate {
+                let canonicalLastOpened = canonical.lastOpenedDate ?? .distantPast
+                if duplicateLastOpened > canonicalLastOpened {
+                    canonical.lastOpenedDate = duplicateLastOpened
+                }
             }
 
             if let folders = duplicate.folders as? Set<Folder> {

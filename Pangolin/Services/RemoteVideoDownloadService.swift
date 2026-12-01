@@ -29,6 +29,7 @@ enum RemoteVideoDownloadError: LocalizedError {
     case downloadFailed(String)
     case outputFileNotFound
     case unsupportedOniOS
+    case processTimedOut(TimeInterval)
 
     var errorDescription: String? {
         switch self {
@@ -50,6 +51,10 @@ enum RemoteVideoDownloadError: LocalizedError {
             return "Download completed but the output file could not be located."
         case .unsupportedOniOS:
             return "Remote video downloads are not available on iOS."
+        case .processTimedOut(let seconds):
+            let minutes = Int((seconds / 60).rounded())
+            let limit = minutes >= 1 ? "\(minutes) minutes" : "\(Int(seconds)) seconds"
+            return "The downloader did not finish within \(limit) and was stopped."
         }
     }
 }
@@ -105,6 +110,7 @@ final class RemoteVideoDownloadService {
             environment: downloader.environment,
             currentDirectoryURL: nil,
             ffmpegURL: ffmpegURL,
+            timeout: 60,
             progressHandler: nil
         )
 
@@ -151,6 +157,7 @@ final class RemoteVideoDownloadService {
             environment: downloader.environment,
             currentDirectoryURL: stagingDirectory,
             ffmpegURL: ffmpegURL,
+            timeout: 30 * 60,
             progressHandler: progressHandler
         )
 
@@ -262,10 +269,76 @@ final class RemoteVideoDownloadService {
     private var currentProcessPaused = false
     private let progressRegex = try? NSRegularExpression(pattern: #"^\[download\]\s+(\d+(?:\.\d+)?)%"#)
 
-    private struct ProcessOutput {
+    struct ProcessOutput: Sendable {
         let stdout: String
         let stderr: String
         let terminationStatus: Int32
+    }
+
+    /// Holds a running process and its continuation, so exactly one result is
+    /// delivered whether the child finishes, is cancelled, or times out.
+    private final class ProcessRunState: @unchecked Sendable {
+        typealias Continuation = CheckedContinuation<ProcessOutput, Error>
+
+        private let lock = NSLock()
+        private var process: Process?
+        private var continuation: Continuation?
+        private var pendingResult: Result<ProcessOutput, Error>?
+        private var isResolved = false
+
+        func attach(_ process: Process) {
+            lock.lock()
+            self.process = process
+            lock.unlock()
+        }
+
+        func install(_ continuation: Continuation) {
+            var immediate: Result<ProcessOutput, Error>?
+            lock.lock()
+            if let pendingResult {
+                immediate = pendingResult
+                self.pendingResult = nil
+            } else if !isResolved {
+                self.continuation = continuation
+            } else {
+                immediate = .failure(CancellationError())
+            }
+            lock.unlock()
+
+            if let immediate {
+                continuation.resume(with: immediate)
+            }
+        }
+
+        func resolve(_ result: Result<ProcessOutput, Error>) {
+            var target: Continuation?
+            lock.lock()
+            if !isResolved {
+                isResolved = true
+                if let continuation {
+                    target = continuation
+                    self.continuation = nil
+                } else {
+                    pendingResult = result
+                }
+            }
+            lock.unlock()
+
+            target?.resume(with: result)
+        }
+
+        func terminate() {
+            lock.lock()
+            let process = self.process
+            lock.unlock()
+            guard let process, process.isRunning else { return }
+            process.terminate()
+        }
+
+        func cancel() {
+            terminate()
+            resolve(.failure(CancellationError()))
+        }
     }
 
     private final class ProcessOutputAccumulator {
@@ -294,89 +367,124 @@ final class RemoteVideoDownloadService {
         }
     }
 
-    private func runProcess(
+    /// Runs a downloader process and returns its accumulated output.
+    ///
+    /// The child is terminated when the calling task is cancelled or `timeout`
+    /// elapses, so a hung yt-dlp cannot outlive the task that started it.
+    func runProcess(
         executableURL: URL,
         arguments: [String],
         environment: [String: String]?,
         currentDirectoryURL: URL?,
         ffmpegURL: URL?,
-        progressHandler: (@Sendable (ProgressUpdate) -> Void)?
+        timeout: TimeInterval? = nil,
+        progressHandler: (@Sendable (ProgressUpdate) -> Void)? = nil
     ) async throws -> ProcessOutput {
-        try await withCheckedThrowingContinuation { continuation in
-            let process = Process()
-            process.executableURL = executableURL
-            var resolvedArgs = arguments
-            if let ffmpegURL {
-                let ffmpegArgs = ["--ffmpeg-location", ffmpegURL.deletingLastPathComponent().path]
-                let insertionIndex = ytDlpOptionInsertionIndex(in: resolvedArgs)
-                resolvedArgs.insert(contentsOf: ffmpegArgs, at: insertionIndex)
-            }
-            process.arguments = resolvedArgs
-            process.currentDirectoryURL = currentDirectoryURL
-            if let environment {
-                process.environment = environment
-            }
+        let state = ProcessRunState()
 
-            let stdoutPipe = Pipe()
-            let stderrPipe = Pipe()
-            process.standardOutput = stdoutPipe
-            process.standardError = stderrPipe
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                state.install(continuation)
 
-            let accumulator = ProcessOutputAccumulator()
-
-            stdoutPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
-                let data = handle.availableData
-                guard !data.isEmpty else { return }
-                accumulator.appendStdout(data)
-                if let progressHandler, let chunk = String(data: data, encoding: .utf8) {
-                    self?.emitProgress(from: chunk, handler: progressHandler)
+                guard !Task.isCancelled else {
+                    state.cancel()
+                    return
                 }
-            }
 
-            stderrPipe.fileHandleForReading.readabilityHandler = { handle in
-                let data = handle.availableData
-                guard !data.isEmpty else { return }
-                accumulator.appendStderr(data)
-            }
+                let process = Process()
+                process.executableURL = executableURL
+                var resolvedArgs = arguments
+                if let ffmpegURL {
+                    let ffmpegArgs = ["--ffmpeg-location", ffmpegURL.deletingLastPathComponent().path]
+                    let insertionIndex = ytDlpOptionInsertionIndex(in: resolvedArgs)
+                    resolvedArgs.insert(contentsOf: ffmpegArgs, at: insertionIndex)
+                }
+                process.arguments = resolvedArgs
+                process.currentDirectoryURL = currentDirectoryURL
+                if let environment {
+                    process.environment = environment
+                }
 
-            process.terminationHandler = { [weak self] proc in
-                stdoutPipe.fileHandleForReading.readabilityHandler = nil
-                stderrPipe.fileHandleForReading.readabilityHandler = nil
+                let stdoutPipe = Pipe()
+                let stderrPipe = Pipe()
+                process.standardOutput = stdoutPipe
+                process.standardError = stderrPipe
 
-                let remainingOut = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                if !remainingOut.isEmpty { accumulator.appendStdout(remainingOut) }
-                let remainingErr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-                if !remainingErr.isEmpty { accumulator.appendStderr(remainingErr) }
+                let accumulator = ProcessOutputAccumulator()
 
-                let snapshot = accumulator.snapshot()
-                let stdout = String(data: snapshot.stdout, encoding: .utf8) ?? ""
-                let stderr = String(data: snapshot.stderr, encoding: .utf8) ?? ""
-
-                Task { @MainActor in
-                    if self?.currentProcess?.processIdentifier == proc.processIdentifier {
-                        self?.currentProcess = nil
-                        self?.currentProcessPaused = false
+                stdoutPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+                    let data = handle.availableData
+                    guard !data.isEmpty else { return }
+                    accumulator.appendStdout(data)
+                    if let progressHandler, let chunk = String(data: data, encoding: .utf8) {
+                        self?.emitProgress(from: chunk, handler: progressHandler)
                     }
                 }
 
-                continuation.resume(returning: ProcessOutput(
-                    stdout: stdout,
-                    stderr: stderr,
-                    terminationStatus: proc.terminationStatus
-                ))
-            }
-
-            do {
-                try process.run()
-                Task { @MainActor in
-                    self.currentProcess = process
-                    self.currentProcessPaused = false
+                stderrPipe.fileHandleForReading.readabilityHandler = { handle in
+                    let data = handle.availableData
+                    guard !data.isEmpty else { return }
+                    accumulator.appendStderr(data)
                 }
-            } catch {
-                stdoutPipe.fileHandleForReading.readabilityHandler = nil
-                stderrPipe.fileHandleForReading.readabilityHandler = nil
-                continuation.resume(throwing: RemoteVideoDownloadError.processLaunchFailed(error.localizedDescription))
+
+                let timeoutTask: Task<Void, Never>? = timeout.map { seconds in
+                    Task {
+                        try? await Task.sleep(for: .seconds(seconds))
+                        guard !Task.isCancelled else { return }
+                        state.terminate()
+                        state.resolve(.failure(RemoteVideoDownloadError.processTimedOut(seconds)))
+                    }
+                }
+
+                process.terminationHandler = { [weak self] proc in
+                    stdoutPipe.fileHandleForReading.readabilityHandler = nil
+                    stderrPipe.fileHandleForReading.readabilityHandler = nil
+
+                    let remainingOut = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                    if !remainingOut.isEmpty { accumulator.appendStdout(remainingOut) }
+                    let remainingErr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                    if !remainingErr.isEmpty { accumulator.appendStderr(remainingErr) }
+
+                    timeoutTask?.cancel()
+
+                    let snapshot = accumulator.snapshot()
+                    let stdout = String(data: snapshot.stdout, encoding: .utf8) ?? ""
+                    let stderr = String(data: snapshot.stderr, encoding: .utf8) ?? ""
+
+                    Task { @MainActor in
+                        if self?.currentProcess?.processIdentifier == proc.processIdentifier {
+                            self?.currentProcess = nil
+                            self?.currentProcessPaused = false
+                        }
+                    }
+
+                    state.resolve(.success(ProcessOutput(
+                        stdout: stdout,
+                        stderr: stderr,
+                        terminationStatus: proc.terminationStatus
+                    )))
+                }
+
+                state.attach(process)
+
+                do {
+                    try process.run()
+                    Task { @MainActor in
+                        self.currentProcess = process
+                        self.currentProcessPaused = false
+                    }
+                    // Closes the window where cancellation arrived between the
+                    // guard above and the child actually starting.
+                    if Task.isCancelled {
+                        state.cancel()
+                    }
+                } catch {
+                    timeoutTask?.cancel()
+                    state.resolve(.failure(RemoteVideoDownloadError.processLaunchFailed(error.localizedDescription)))
+                }
             }
+        } onCancel: {
+            state.cancel()
         }
     }
 

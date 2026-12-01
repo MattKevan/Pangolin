@@ -162,7 +162,7 @@ class VideoPlayerViewModel: NSObject {
             to: video.id
         )
         if isVideoChange {
-            persistPlaybackPosition()
+            commitPlaybackPosition()
         }
         buildTask?.cancel()
         loadGeneration &+= 1
@@ -255,7 +255,7 @@ class VideoPlayerViewModel: NSObject {
     func pause() {
         player?.pause()
         isPlaying = false
-        persistPlaybackPosition()
+        commitPlaybackPosition()
     }
     
     func togglePlayPause() {
@@ -310,7 +310,7 @@ class VideoPlayerViewModel: NSObject {
                     self.isPlaying = false
                 }
                 self.currentTime = target
-                self.persistPlaybackPosition()
+                self.commitPlaybackPosition()
             }
         }
     }
@@ -408,7 +408,7 @@ class VideoPlayerViewModel: NSObject {
     }
 
     func clearLoadedVideo() {
-        persistPlaybackPosition()
+        commitPlaybackPosition()
         buildTask?.cancel()
         loadGeneration &+= 1
         resetPlayerObservers()
@@ -781,16 +781,36 @@ class VideoPlayerViewModel: NSObject {
             currentVideo.playbackPosition = currentTime
         }
     }
+
+    /// Writes the current position and commits it to the store.
+    ///
+    /// Call this only at boundaries — pause, seek, video change, end of playback,
+    /// and when the app leaves the foreground. A save notifies every observer of
+    /// the context, and `FolderNavigationStore` reloads its whole collection on
+    /// that notification, so committing on the 5-second tick would re-fetch the
+    /// library every 5 seconds while a video plays.
+    private func commitPlaybackPosition() {
+        persistPlaybackPosition()
+        currentVideo?.managedObjectContext?.persistPendingChanges("playback position")
+    }
+
+    /// Flushes the loaded video's position to the store. Called when the app
+    /// resigns active or terminates, where nothing else would save it.
+    func persistPlaybackStateNow() {
+        commitPlaybackPosition()
+    }
     
     private func handlePlaybackEnded() {
         isPlaying = false
         if let video = currentVideo {
             if video.duration > 0 {
                 video.playbackPosition = video.duration
+                lastPersistedPosition = video.duration
             }
             video.playCount += 1
             video.lastPlayed = Date()
         }
+        currentVideo?.managedObjectContext?.persistPendingChanges("playback ended")
     }
 
     private func resumePosition(for video: Video) -> TimeInterval? {

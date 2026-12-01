@@ -107,6 +107,44 @@ struct SearchAnswerPanelModel {
     let scopeLabel: String
 }
 
+/// A value copy of the video fields search needs.
+///
+/// Search runs its expensive phases — the predicate scan and the per-video
+/// transcript reads — off the main actor, so it cannot carry `Video` objects
+/// across that boundary. Artifact URLs are resolved beforehand, on the main
+/// actor, because `TextArtifactStore` reads per-device storage configuration.
+struct SearchVideoSnapshot: Sendable {
+    let id: UUID
+    let title: String?
+    let fileName: String?
+    let summary: String?
+    let transcriptText: String?
+    let transcriptLanguage: String?
+    let translatedText: String?
+    let translatedLanguage: String?
+    let timedTranscriptURL: URL?
+    let timedTranslationURL: URL?
+}
+
+/// One result's presentation, before it is paired with its `Video`.
+struct SearchRowData: Identifiable, Sendable {
+    let id: UUID
+    let videoID: UUID
+    let title: String
+    let snippet: String
+    let bestSource: SearchMatchSource
+    let bestTimestampStart: TimeInterval?
+    let bestTimestampEnd: TimeInterval?
+    let bestScore: Double
+    let citations: [SearchCitation]
+    let sourceBadges: [SearchSourceBadge]
+}
+
+struct SearchPresentationData: Sendable {
+    let rows: [SearchRowData]
+    let answerPanel: SearchAnswerPanelModel?
+}
+
 struct SearchPresentationOutput {
     let rows: [SearchResultRowModel]
     let answerPanel: SearchAnswerPanelModel?

@@ -10,6 +10,7 @@ import Foundation
 import CoreData
 import SwiftUI
 import Combine
+import Observation
 
 @MainActor
 @Observable
@@ -21,7 +22,6 @@ class SearchManager {
         }
     }
     var isSearchActive = false
-    var searchResults: [Video] = []
     var presentedResults: [SearchResultRowModel] = []
     var answerPanel: SearchAnswerPanelModel?
     var searchScope: SearchScope = .all {
@@ -35,10 +35,39 @@ class SearchManager {
 
     // Improved search configuration
     @ObservationIgnored private var searchTask: Task<Void, Never>?
+    @ObservationIgnored private var evidenceBuildTask: Task<SearchPresentationData, Never>?
+    @ObservationIgnored private var libraryObservationTask: Task<Void, Never>?
     @ObservationIgnored private var searchRequestID: UInt64 = 0
     private let debounceDelay: TimeInterval = 0.5  // Increased for better performance
     private let minimumQueryLength = 2  // Don't search until 2+ characters
-    
+
+    private enum SearchError: Error {
+        case libraryUnavailable
+    }
+
+    init() {
+        observeLibraryChanges()
+    }
+
+    /// Results hold managed objects from the open library. When that library is
+    /// closed or replaced, the rows would keep objects alive against a stack that
+    /// is being torn down, so drop them.
+    private func observeLibraryChanges() {
+        let libraryManager = LibraryManager.shared
+        libraryObservationTask = Task { [weak self] in
+            let libraryIDs = Observations { libraryManager.currentLibrary?.objectID }
+            var isInitialValue = true
+            for await _ in libraryIDs {
+                if isInitialValue {
+                    isInitialValue = false
+                    continue
+                }
+                guard let self else { return }
+                self.resetSearchState()
+            }
+        }
+    }
+
     enum SearchScope: String, CaseIterable, Identifiable {
         case all = "All"
         case titles = "Titles"
@@ -59,22 +88,12 @@ class SearchManager {
         }
     }
     
-    private func resetSearchState(results: [Video] = [], isSearching: Bool = false, hasSearched: Bool = false) {
-        if results.isEmpty {
-            if !self.searchResults.isEmpty {
-                self.searchResults = []
-            }
-        } else {
-            self.searchResults = results
+    private func resetSearchState(isSearching: Bool = false, hasSearched: Bool = false) {
+        if !presentedResults.isEmpty {
+            presentedResults = []
         }
-
-        if results.isEmpty {
-            if !presentedResults.isEmpty {
-                presentedResults = []
-            }
-            if answerPanel != nil {
-                answerPanel = nil
-            }
+        if answerPanel != nil {
+            answerPanel = nil
         }
 
         if self.isSearching != isSearching {
@@ -111,9 +130,6 @@ class SearchManager {
         }
 
         // Clear stale results immediately when the query changes, then fetch new ones after debounce.
-        if !searchResults.isEmpty {
-            searchResults = []
-        }
         if !presentedResults.isEmpty {
             presentedResults = []
         }
@@ -152,7 +168,11 @@ class SearchManager {
         }
     }
     
-    private func performSearch(query: String, requestID: UInt64? = nil) async {
+    /// Runs one search now and publishes the results.
+    ///
+    /// Called through the debounce in `scheduleSearch`, and directly by tests.
+    /// `requestID` is the stale-result guard: pass nil to skip it.
+    func performSearch(query: String, requestID: UInt64? = nil) async {
         guard let context = LibraryManager.shared.viewContext,
               !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             resetSearchState()
@@ -162,16 +182,32 @@ class SearchManager {
         let scopeAtQueryTime = searchScope
 
         do {
-            let results = try await searchVideos(query: query, in: context)
+            let videoIDs = try await matchingVideoIDs(query: query, scope: scopeAtQueryTime)
             if let requestID, requestID != searchRequestID {
                 return
             }
-            searchResults = results
-            let presentation = SearchEvidenceBuilder.build(videos: results, query: query, scope: scopeAtQueryTime)
+
+            let videos = videos(withIDs: videoIDs, in: context)
             if let requestID, requestID != searchRequestID {
                 return
             }
-            presentedResults = presentation.rows
+
+            let snapshots = videos.compactMap { makeSnapshot(for: $0) }
+            evidenceBuildTask?.cancel()
+            let buildTask = Task.detached(priority: .userInitiated) {
+                SearchEvidenceBuilder.build(
+                    videos: snapshots,
+                    query: query,
+                    scope: scopeAtQueryTime
+                )
+            }
+            evidenceBuildTask = buildTask
+            let presentation = await buildTask.value
+            if let requestID, requestID != searchRequestID {
+                return
+            }
+
+            presentedResults = Self.makeRows(from: presentation.rows, videos: videos)
             answerPanel = presentation.answerPanel
             hasSearched = true
         } catch {
@@ -179,7 +215,6 @@ class SearchManager {
                 return
             }
             Logger.search.info("Search error: \(error)")
-            searchResults = []
             presentedResults = []
             answerPanel = nil
             hasSearched = true
@@ -193,35 +228,101 @@ class SearchManager {
         }
     }
     
-    private func searchVideos(query: String, in context: NSManagedObjectContext) async throws -> [Video] {
-        let currentScope = searchScope
-        
-        return try await withCheckedThrowingContinuation { continuation in
-            context.perform { [weak self] in
-                guard let self = self else {
-                    continuation.resume(throwing: CancellationError())
-                    return
-                }
-                
-                do {
-                    let request: NSFetchRequest<Video> = Video.fetchRequest()
-                    let predicate = self.buildSearchPredicate(query: query, scope: currentScope)
-                    request.predicate = predicate
-                    request.sortDescriptors = [
-                        NSSortDescriptor(keyPath: \Video.title, ascending: true)
-                    ]
-                    request.fetchLimit = 100 // Limit results for performance
-                    
-                    let results = try context.fetch(request)
-                    continuation.resume(returning: results)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
+    /// Runs the predicate scan on a private-queue context.
+    ///
+    /// `CONTAINS` over the transcript and summary columns is a full table scan with
+    /// Unicode folding on every row. Running it on the view context meant it ran on
+    /// the main queue, once per debounce window, and stalled the UI while typing.
+    private func matchingVideoIDs(query: String, scope: SearchScope) async throws -> [UUID] {
+        guard let stack = LibraryManager.shared.currentCoreDataStack else {
+            throw SearchError.libraryUnavailable
+        }
+
+        return try await stack.performBackgroundTask { context in
+            let request: NSFetchRequest<Video> = Video.fetchRequest()
+            request.predicate = Self.buildSearchPredicate(query: query, scope: scope)
+            request.sortDescriptors = [
+                NSSortDescriptor(keyPath: \Video.title, ascending: true)
+            ]
+            request.fetchLimit = 100 // Limit results for performance
+            return try context.fetch(request).compactMap(\.id)
+        }
+    }
+
+    /// Resolves matched IDs on the view context; this is a primary-key lookup.
+    private func videos(withIDs ids: [UUID], in context: NSManagedObjectContext) -> [Video] {
+        guard !ids.isEmpty else { return [] }
+
+        let request: NSFetchRequest<Video> = Video.fetchRequest()
+        request.predicate = NSPredicate(format: "id IN %@", ids)
+
+        guard let fetched = try? context.fetch(request) else {
+            Logger.search.error("Search: Could not resolve \(ids.count) matched videos.")
+            return []
+        }
+
+        let byID = Dictionary(
+            fetched.compactMap { video in video.id.map { ($0, video) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// Copies the fields the evidence builder needs. Artifact URLs are resolved
+    /// here because `TextArtifactStore` reads per-device storage configuration.
+    private func makeSnapshot(for video: Video) -> SearchVideoSnapshot? {
+        guard let id = video.id else { return nil }
+
+        let artifacts = LibraryManager.shared.textArtifacts
+        let translationLanguage = video.translatedLanguage?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let timedTranslationURL = translationLanguage.flatMap { language in
+            language.isEmpty
+                ? nil
+                : artifacts.existingTimedTranslationURL(for: video, languageCode: language)
+        }
+
+        return SearchVideoSnapshot(
+            id: id,
+            title: video.title,
+            fileName: video.fileName,
+            summary: video.transcriptSummary,
+            transcriptText: video.transcriptText,
+            transcriptLanguage: video.transcriptLanguage,
+            translatedText: video.translatedText,
+            translatedLanguage: video.translatedLanguage,
+            timedTranscriptURL: artifacts.existingTimedTranscriptURL(for: video),
+            timedTranslationURL: timedTranslationURL
+        )
+    }
+
+    private static func makeRows(
+        from data: [SearchRowData],
+        videos: [Video]
+    ) -> [SearchResultRowModel] {
+        let videosByID = Dictionary(
+            videos.compactMap { video in video.id.map { ($0, video) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        return data.compactMap { row in
+            guard let video = videosByID[row.videoID] else { return nil }
+            return SearchResultRowModel(
+                id: row.id,
+                video: video,
+                title: row.title,
+                snippet: row.snippet,
+                bestSource: row.bestSource,
+                bestTimestampStart: row.bestTimestampStart,
+                bestTimestampEnd: row.bestTimestampEnd,
+                bestScore: row.bestScore,
+                citations: row.citations,
+                sourceBadges: row.sourceBadges
+            )
         }
     }
     
-    nonisolated private func buildSearchPredicate(query: String, scope: SearchScope) -> NSPredicate {
+    nonisolated private static func buildSearchPredicate(query: String, scope: SearchScope) -> NSPredicate {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         
         switch scope {
@@ -259,6 +360,8 @@ class SearchManager {
     
     func clearSearch() {
         searchTask?.cancel()
+        evidenceBuildTask?.cancel()
+        evidenceBuildTask = nil
         Task { @MainActor in
             searchRequestID &+= 1
             if !searchText.isEmpty {

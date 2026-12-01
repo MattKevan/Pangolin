@@ -1,27 +1,28 @@
 import Foundation
 
-@MainActor
 enum SearchEvidenceBuilder {
     private static let maxCitationsPerRow = 3
     private static let maxAnswerCitations = 6
 
+    /// Pure and nonisolated: everything it reads arrives as value snapshots, and
+    /// the only I/O is decoding artifact files from the URLs already resolved.
     static func build(
-        videos: [Video],
+        videos: [SearchVideoSnapshot],
         query: String,
         scope: SearchManager.SearchScope
-    ) -> SearchPresentationOutput {
+    ) -> SearchPresentationData {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedQuery.isEmpty else {
-            return SearchPresentationOutput(rows: [], answerPanel: nil)
+            return SearchPresentationData(rows: [], answerPanel: nil)
         }
 
         let queryTerms = normalizedTerms(from: trimmedQuery)
         var evidenceByVideoID: [UUID: [SearchEvidence]] = [:]
-        var videoLookup: [UUID: Video] = [:]
 
         for video in videos {
-            guard let videoID = video.id else { continue }
-            videoLookup[videoID] = video
+            // A newer keystroke cancels this build; stop instead of finishing work
+            // whose result will be discarded.
+            if Task.isCancelled { break }
 
             let evidence = collectEvidence(
                 for: video,
@@ -31,22 +32,22 @@ enum SearchEvidenceBuilder {
             )
 
             if !evidence.isEmpty {
-                evidenceByVideoID[videoID] = dedupeEvidence(evidence)
+                evidenceByVideoID[video.id] = dedupeEvidence(evidence)
             }
         }
 
-        let rows = buildRows(evidenceByVideoID: evidenceByVideoID, videoLookup: videoLookup)
+        let rows = buildRows(evidenceByVideoID: evidenceByVideoID)
         let answerPanel = buildAnswerPanel(from: rows, scope: scope)
-        return SearchPresentationOutput(rows: rows, answerPanel: answerPanel)
+        return SearchPresentationData(rows: rows, answerPanel: answerPanel)
     }
 
     private static func collectEvidence(
-        for video: Video,
+        for video: SearchVideoSnapshot,
         query: String,
         queryTerms: [String],
         scope: SearchManager.SearchScope
     ) -> [SearchEvidence] {
-        guard let videoID = video.id else { return [] }
+        let videoID = video.id
         let title = (video.title ?? video.fileName ?? "Untitled").trimmingCharacters(in: .whitespacesAndNewlines)
         let effectiveTitle = title.isEmpty ? "Untitled" : title
 
@@ -70,7 +71,7 @@ enum SearchEvidenceBuilder {
         }
 
         if allowedSources.contains(.summary),
-           let summary = video.transcriptSummary?.trimmingCharacters(in: .whitespacesAndNewlines),
+           let summary = video.summary?.trimmingCharacters(in: .whitespacesAndNewlines),
            !summary.isEmpty,
            let summaryMatch = makeEvidence(
                 text: summary,
@@ -98,18 +99,16 @@ enum SearchEvidenceBuilder {
     }
 
     private static func transcriptEvidence(
-        for video: Video,
+        for video: SearchVideoSnapshot,
         videoID: UUID,
         videoTitle: String,
         query: String,
         queryTerms: [String]
     ) -> [SearchEvidence] {
-        let libraryManager = LibraryManager.shared
         var evidence: [SearchEvidence] = []
 
-        if let timedURL = libraryManager.textArtifacts.existingTimedTranscriptURL(for: video),
-           FileManager.default.fileExists(atPath: timedURL.path),
-           let transcript = try? libraryManager.textArtifacts.readTimedTranscript(from: timedURL) {
+        if let timedURL = video.timedTranscriptURL,
+           let transcript = try? TextArtifactStore.decodeJSON(TimedTranscript.self, from: timedURL) {
             let entries = transcript.makeChunkIndex(maxWordsPerChunk: 18).allEntries
             for entry in entries {
                 if let match = makeEvidence(
@@ -149,21 +148,19 @@ enum SearchEvidenceBuilder {
     }
 
     private static func translationEvidence(
-        for video: Video,
+        for video: SearchVideoSnapshot,
         videoID: UUID,
         videoTitle: String,
         query: String,
         queryTerms: [String]
     ) -> [SearchEvidence] {
-        let libraryManager = LibraryManager.shared
         var evidence: [SearchEvidence] = []
         let languageCode = video.translatedLanguage?.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedLanguageCode = languageCode?.isEmpty == true ? nil : languageCode
 
-        if let normalizedLanguageCode,
-           let timedURL = libraryManager.textArtifacts.existingTimedTranslationURL(for: video, languageCode: normalizedLanguageCode),
-           FileManager.default.fileExists(atPath: timedURL.path),
-           let timedTranslation = try? libraryManager.textArtifacts.readTimedTranslation(from: timedURL) {
+        if normalizedLanguageCode != nil,
+           let timedURL = video.timedTranslationURL,
+           let timedTranslation = try? TextArtifactStore.decodeJSON(TimedTranslation.self, from: timedURL) {
             let entries = timedTranslation.makeChunkIndex().allEntries
             for entry in entries {
                 if let match = makeEvidence(
@@ -367,12 +364,10 @@ enum SearchEvidenceBuilder {
     }
 
     private static func buildRows(
-        evidenceByVideoID: [UUID: [SearchEvidence]],
-        videoLookup: [UUID: Video]
-    ) -> [SearchResultRowModel] {
-        let rows: [SearchResultRowModel] = evidenceByVideoID.compactMap { videoID, evidence in
-            guard let video = videoLookup[videoID],
-                  let best = evidence.max(by: { $0.score < $1.score }) else { return nil }
+        evidenceByVideoID: [UUID: [SearchEvidence]]
+    ) -> [SearchRowData] {
+        let rows: [SearchRowData] = evidenceByVideoID.compactMap { videoID, evidence in
+            guard let best = evidence.max(by: { $0.score < $1.score }) else { return nil }
 
             let citations = evidence
                 .sorted { lhs, rhs in
@@ -386,9 +381,9 @@ enum SearchEvidenceBuilder {
 
             let sourceBadges = makeSourceBadges(from: evidence)
 
-            return SearchResultRowModel(
+            return SearchRowData(
                 id: videoID,
-                video: video,
+                videoID: videoID,
                 title: best.videoTitle,
                 snippet: best.snippet,
                 bestSource: best.source,
@@ -409,7 +404,7 @@ enum SearchEvidenceBuilder {
     }
 
     private static func buildAnswerPanel(
-        from rows: [SearchResultRowModel],
+        from rows: [SearchRowData],
         scope: SearchManager.SearchScope
     ) -> SearchAnswerPanelModel? {
         let citations = rows

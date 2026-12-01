@@ -31,12 +31,12 @@ class SpeechTranscriptionService {
 
     // MARK: - Public API
 
-    func transcribeVideo(_ video: Video, libraryManager: LibraryManager, preferredLocale: Locale? = nil) async {
+    func transcribeVideo(_ video: Video, libraryManager: LibraryManager, preferredLocale: Locale? = nil) async throws {
         let videoTitle = video.title ?? "Unknown"
         Logger.transcription.info("Started transcribeVideo for \(videoTitle)")
         // Claim the flow atomically so transcribe/translate/summarize/flashcards
         // can never run concurrently and clobber each other's state.
-        guard await claimFlow(.transcription) else { return }
+        try await claimFlow(.transcription)
         await setErrorMessage(nil)
         await setProgress(0.0)
         await setStatus("Starting transcription...")
@@ -136,15 +136,16 @@ class SpeechTranscriptionService {
         } catch {
             await setErrorMessage(userVisibleMessage(for: error))
             Logger.transcription.error("Transcription error: \(error)")
+            await releaseFlow(.transcription)
+            throw error
         }
         
         await releaseFlow(.transcription)
     }
 
-    func translateVideo(_ video: Video, libraryManager: LibraryManager, targetLanguage: Locale.Language? = nil) async {
+    func translateVideo(_ video: Video, libraryManager: LibraryManager, targetLanguage: Locale.Language? = nil) async throws {
         guard let videoID = video.id else {
-            await setErrorMessage("Video metadata is missing. Please re-import this video.")
-            return
+            throw TranscriptionError.videoMetadataMissing
         }
         let initialState = await MainActor.run { () -> (title: String, transcript: String?, transcriptLanguage: String?) in
             guard let persistedVideo = fetchVideo(with: videoID) else {
@@ -154,10 +155,12 @@ class SpeechTranscriptionService {
         }
         Logger.transcription.info("Started translateVideo for \(initialState.title)")
         guard let transcriptText = initialState.transcript,
-              !transcriptText.isEmpty else { return }
+              !transcriptText.isEmpty else {
+            throw TranscriptionError.translationFailed("No transcript available. Transcribe this video first.")
+        }
         // Claim the flow atomically so transcribe/translate/summarize/flashcards
         // can never run concurrently and clobber each other's state.
-        guard await claimFlow(.translation) else { return }
+        try await claimFlow(.translation)
         await setErrorMessage(nil)
         await setProgress(0.0)
         await setStatus("Starting translation...")
@@ -229,6 +232,8 @@ class SpeechTranscriptionService {
         } catch {
             await setErrorMessage(userVisibleMessage(for: error))
             Logger.transcription.error("Translation error: \(error)")
+            await releaseFlow(.translation)
+            throw error
         }
         
         await releaseFlow(.translation)
@@ -236,10 +241,9 @@ class SpeechTranscriptionService {
 
     // MARK: - Summarization
 
-    func summarizeVideo(_ video: Video, libraryManager: LibraryManager, customPrompt: String? = nil) async {
+    func summarizeVideo(_ video: Video, libraryManager: LibraryManager, customPrompt: String? = nil) async throws {
         guard let videoID = video.id else {
-            await setErrorMessage("Video metadata is missing. Please re-import this video.")
-            return
+            throw TranscriptionError.videoMetadataMissing
         }
         let initialState = await MainActor.run { () -> (title: String, translated: String?, transcript: String?) in
             guard let persistedVideo = fetchVideo(with: videoID) else {
@@ -255,12 +259,11 @@ class SpeechTranscriptionService {
         } else if let transcriptText = initialState.transcript, !transcriptText.isEmpty {
             textToSummarize = transcriptText
         } else {
-            await setErrorMessage("No transcript available to summarize.")
-            return
+            throw TranscriptionError.summarizationFailed("No transcript available to summarize.")
         }
         // Claim the flow atomically so transcribe/translate/summarize/flashcards
         // can never run concurrently and clobber each other's state.
-        guard await claimFlow(.summarization) else { return }
+        try await claimFlow(.summarization)
         await setErrorMessage(nil)
         await setProgress(0.0)
         await setStatus("Preparing Apple Intelligence...")
@@ -334,6 +337,8 @@ class SpeechTranscriptionService {
         } catch {
             await setErrorMessage(userVisibleMessage(for: error))
             Logger.transcription.error("Summarization error: \(error)")
+            await releaseFlow(.summarization)
+            throw error
         }
         
         await releaseFlow(.summarization)
@@ -347,10 +352,9 @@ class SpeechTranscriptionService {
         sourceMode: FlashcardsSourceMode = .autoSystemLanguage,
         targetCount: Int = 12,
         customPrompt: String? = nil
-    ) async {
+    ) async throws {
         guard let videoID = video.id else {
-            await setErrorMessage("Video metadata is missing. Please re-import this video.")
-            return
+            throw TranscriptionError.videoMetadataMissing
         }
 
         let initialState = await MainActor.run { () -> (title: String, transcriptLanguage: String?, translatedLanguage: String?) in
@@ -366,7 +370,7 @@ class SpeechTranscriptionService {
         Logger.transcription.info("Started generateFlashcards for \(initialState.title)")
         // Claim the flow atomically so transcribe/translate/summarize/flashcards
         // can never run concurrently and clobber each other's state.
-        guard await claimFlow(.flashcards) else { return }
+        try await claimFlow(.flashcards)
         await setErrorMessage(nil)
         await setProgress(0.0)
         await setStatus("Preparing flashcards...")
@@ -447,6 +451,8 @@ class SpeechTranscriptionService {
         } catch {
             await setErrorMessage(userVisibleMessage(for: error))
             Logger.transcription.error("Flashcards error: \(error)")
+            await releaseFlow(.flashcards)
+            throw error
         }
 
         await releaseFlow(.flashcards)

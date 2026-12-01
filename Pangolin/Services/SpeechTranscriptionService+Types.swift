@@ -13,6 +13,8 @@ enum TranscriptionError: LocalizedError {
     case translationModelsNotInstalled(String, String)
     case summarizationFailed(String)
     case flashcardsGenerationFailed(String)
+    case flowAlreadyActive(TranscriptionFlowKind)
+    case videoMetadataMissing
 
     var errorDescription: String? {
         switch self {
@@ -41,6 +43,10 @@ enum TranscriptionError: LocalizedError {
             return "Summarization failed: \(reason)"
         case .flashcardsGenerationFailed(let reason):
             return "Flashcards generation failed: \(reason)"
+        case .flowAlreadyActive(let kind):
+            return "A \(kind.displayName) is already running. Wait for it to finish, then try again."
+        case .videoMetadataMissing:
+            return "Video metadata is missing. Please re-import this video."
         }
     }
 
@@ -70,6 +76,10 @@ enum TranscriptionError: LocalizedError {
             return "Ensure Apple Intelligence is enabled in System Settings and try again. Summarisation requires Apple Intelligence to be active."
         case .flashcardsGenerationFailed:
             return "Ensure transcript data is available and Apple Intelligence is enabled, then retry."
+        case .flowAlreadyActive:
+            return "Only one transcription, translation, summary or flashcard job can run at a time."
+        case .videoMetadataMissing:
+            return "Re-import the video to rebuild its library record."
         }
     }
 }
@@ -90,6 +100,15 @@ enum TranscriptionFlowKind: Equatable, Sendable {
     case translation
     case summarization
     case flashcards
+
+    var displayName: String {
+        switch self {
+        case .transcription: return "transcription"
+        case .translation: return "translation"
+        case .summarization: return "summary"
+        case .flashcards: return "flashcard generation"
+        }
+    }
 }
 
 /// Pure decision logic enforcing the single-active-flow guarantee.

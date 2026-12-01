@@ -311,10 +311,7 @@ extension ProcessingQueueManager {
             }
             return nil
         }()
-        await transcriptionService.transcribeVideo(video, libraryManager: LibraryManager.shared, preferredLocale: preferredLocale)
-        if let error = transcriptionService.errorMessage {
-            throw TaskFailure(message: error)
-        }
+        try await transcriptionService.transcribeVideo(video, libraryManager: LibraryManager.shared, preferredLocale: preferredLocale)
 
         enqueueAutoTranslationIfNeeded(afterTranscriptionFor: video)
     }
@@ -329,24 +326,18 @@ extension ProcessingQueueManager {
             }
             return nil
         }()
-        await transcriptionService.translateVideo(video, libraryManager: LibraryManager.shared, targetLanguage: targetLanguage)
-        if let error = transcriptionService.errorMessage {
-            throw TranscriptionError.translationFailed(error)
-        }
+        try await transcriptionService.translateVideo(video, libraryManager: LibraryManager.shared, targetLanguage: targetLanguage)
     }
 
     func executeSummarization(_ task: ProcessingTask) async throws {
         guard let video = fetchVideo(for: task) else {
             throw FileSystemError.fileNotFound
         }
-        await transcriptionService.summarizeVideo(
+        try await transcriptionService.summarizeVideo(
             video,
             libraryManager: LibraryManager.shared,
             customPrompt: task.summaryCustomPrompt
         )
-        if let error = transcriptionService.errorMessage {
-            throw TranscriptionError.summarizationFailed(error)
-        }
     }
 
     func executeFlashcardsGeneration(_ task: ProcessingTask) async throws {
@@ -357,16 +348,13 @@ extension ProcessingQueueManager {
         let sourceMode = FlashcardsSourceMode(rawValue: task.flashcardsSourceModeRawValue ?? "")
             ?? .autoSystemLanguage
         let count = max(1, task.flashcardsCount ?? 12)
-        await transcriptionService.generateFlashcards(
+        try await transcriptionService.generateFlashcards(
             for: video,
             libraryManager: LibraryManager.shared,
             sourceMode: sourceMode,
             targetCount: count,
             customPrompt: task.flashcardsCustomPrompt
         )
-        if let error = transcriptionService.errorMessage {
-            throw TranscriptionError.flashcardsGenerationFailed(error)
-        }
     }
 
     // MARK: - Helpers
@@ -406,10 +394,7 @@ extension ProcessingQueueManager {
                 ThumbnailCoordinator.shared.cancel(videoID: videoID)
             }
             for existingTask in existingTasks {
-                if existingTask.status.isActive {
-                    processingQueue.cancelTask(existingTask)
-                }
-                processingQueue.removeTask(existingTask)
+                removeTask(existingTask)
             }
         case .enqueue:
             break
@@ -515,9 +500,9 @@ extension ProcessingQueueManager {
                     if hasRequiredData(videoID: id, type: dependency) {
                         continue
                     }
-                    processingQueue.removeTask(existingDependencyTask)
+                    removeTask(existingDependencyTask)
                 case .failed, .cancelled:
-                    processingQueue.removeTask(existingDependencyTask)
+                    removeTask(existingDependencyTask)
                 }
             }
 

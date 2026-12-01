@@ -217,15 +217,19 @@ extension SpeechTranscriptionService {
 
     // MARK: - Main-thread UI helpers
 
-    /// Atomically claims the single active flow. Returns false (and leaves state
-    /// untouched) when another flow is already running.
-    func claimFlow(_ kind: TranscriptionFlowKind) async -> Bool {
-        await MainActor.run {
-            guard TranscriptionFlowClaimPolicy.canClaim(activeFlow: activeFlow) else { return false }
+    /// Atomically claims the single active flow.
+    ///
+    /// Throws `TranscriptionError.flowAlreadyActive` and leaves state untouched
+    /// when another flow is already running, so a caller that loses the race can
+    /// never be mistaken for one that ran to completion.
+    func claimFlow(_ kind: TranscriptionFlowKind) async throws {
+        try await MainActor.run {
+            guard TranscriptionFlowClaimPolicy.canClaim(activeFlow: activeFlow) else {
+                throw TranscriptionError.flowAlreadyActive(kind)
+            }
             activeFlow = kind
             isTranscribing = true
             isSummarizing = kind == .summarization
-            return true
         }
     }
 
