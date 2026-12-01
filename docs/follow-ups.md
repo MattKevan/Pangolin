@@ -77,6 +77,16 @@
 
 ## Done (record)
 
+- 2026-12-01 — `SpeechTranscriptionService` is now `@MainActor`. The class owns
+      observable UI state (`progress`, `statusMessage`, `errorMessage`, `isTranscribing`,
+      `activeFlow`) and previously mutated it from arbitrary contexts through
+      `await MainActor.run` shims and two `NSLock`s. Those shims and locks are gone;
+      the pure helpers (audio conversion/transcode, chunking, sentence splitting,
+      JSON parsing, language probes, translation and model calls) are `nonisolated`
+      so they still run off the main actor. Strict-concurrency warnings across the
+      project: 94 → 41, none left in this service. **Needs a manual smoke of
+      transcribe/translate/summarise/flashcards before release** — the unit tests
+      cover the pure helpers only.
 - 2026-12-01 — search off the main actor: the `CONTAINS[cd]` scan runs on a
       private-queue context, and evidence building (timed-transcript file reads,
       chunking, matching) runs detached over value snapshots. `SearchEvidenceBuilder`

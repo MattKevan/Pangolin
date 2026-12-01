@@ -11,6 +11,7 @@ import CoreData
 // summarizeChunk/reduceSummaries themselves require a live LanguageModelSession
 // and are exercised by the app smoke pass; everything deterministic is here.
 
+@MainActor
 struct SummarizationPipelineTests {
     @Test("estimateTokens is utf8-length / 4 with a floor of 1")
     func estimateTokensFloorsAndScales() {
@@ -94,6 +95,7 @@ struct SummarizationPipelineTests {
 
 // MARK: - Translation pipeline
 
+@MainActor
 struct TranslationPipelineTests {
     @Test("mapTranslationError classifies unsupported, not-installed, and generic failures")
     func translationErrorMapping() {
@@ -130,6 +132,7 @@ struct TranslationPipelineTests {
 
 // MARK: - Transcription pipeline
 
+@MainActor
 struct TranscriptionPipelineTests {
     @Test("seconds(from:) clamps negative and non-finite CMTime to zero")
     func secondsFromCMTimeClamps() {
@@ -170,6 +173,7 @@ struct TranscriptionPipelineTests {
 
 // MARK: - Language detection heuristics
 
+@MainActor
 struct LanguageDetectionPipelineTests {
     @Test("containsRecognizableSpeech requires a minimum of letters or words")
     func recognizableSpeechThresholds() {
@@ -183,6 +187,7 @@ struct LanguageDetectionPipelineTests {
 
 // MARK: - Audio format comparison
 
+@MainActor
 struct AudioFormatPipelineTests {
     @Test("formatsMatch compares sample rate, channels, format, and interleaving")
     func formatsMatchEquality() {
@@ -200,6 +205,7 @@ struct AudioFormatPipelineTests {
 
 // MARK: - Flashcard pipeline (parsing + batching, the deterministic half)
 
+@MainActor
 struct FlashcardPipelineTests {
     private func entry(id: String, text: String) -> SpeechTranscriptionService.FlashcardSourceEntry {
         SpeechTranscriptionService.FlashcardSourceEntry(id: id, startSeconds: 0, endSeconds: 1, text: text)

@@ -7,7 +7,7 @@ import CoreData
 extension SpeechTranscriptionService {
     // MARK: - Translation
 
-    func computeTranslation(
+    nonisolated func computeTranslation(
         transcriptText: String,
         timedTranscript: TimedTranscript,
         transcriptLanguageIdentifier: String?,
@@ -93,12 +93,11 @@ extension SpeechTranscriptionService {
         )
     }
 
-    func translateSentenceChunks(
+    nonisolated func translateSentenceChunks(
         _ sourceChunks: [TimedTranslation.SourceChunk],
         from sourceLanguage: Locale.Language,
         to targetLanguage: Locale.Language
     ) async throws -> [TimedTranslationChunk] {
-        await setStatus("Checking translation models...")
         let session = TranslationSession(installedSource: sourceLanguage, target: targetLanguage)
 
         do {
@@ -106,7 +105,6 @@ extension SpeechTranscriptionService {
         } catch {
             throw mapTranslationError(error, sourceLanguage: sourceLanguage, targetLanguage: targetLanguage)
         }
-        await setStatus("Translating \(sourceChunks.count) chunks...")
 
         let requests = sourceChunks.map {
             TranslationSession.Request(sourceText: $0.text, clientIdentifier: $0.id)
@@ -128,7 +126,7 @@ extension SpeechTranscriptionService {
         )
     }
 
-    static func assembleTimedTranslationChunks(
+    nonisolated static func assembleTimedTranslationChunks(
         sourceChunks: [TimedTranslation.SourceChunk],
         translatedTextsByID: [String: String]
     ) throws -> [TimedTranslationChunk] {

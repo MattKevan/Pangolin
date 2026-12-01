@@ -6,7 +6,7 @@ import AudioToolbox
 import CoreData
 
 extension SpeechTranscriptionService {
-    func requestSpeechRecognitionPermission() async throws {
+    nonisolated func requestSpeechRecognitionPermission() async throws {
         let status = SFSpeechRecognizer.authorizationStatus()
         Logger.transcription.info("Transcription: Speech auth status before request = \(self.speechAuthorizationStatusLabel(status))")
 
@@ -35,7 +35,7 @@ extension SpeechTranscriptionService {
         Logger.transcription.info("Transcription: Speech recognition authorized after request")
     }
 
-    func speechAuthorizationStatusLabel(_ status: SFSpeechRecognizerAuthorizationStatus) -> String {
+    nonisolated func speechAuthorizationStatusLabel(_ status: SFSpeechRecognizerAuthorizationStatus) -> String {
         switch status {
         case .notDetermined:
             return "notDetermined"
@@ -50,7 +50,7 @@ extension SpeechTranscriptionService {
         }
     }
 
-    func extractAudio(from videoURL: URL, duration: TimeInterval? = nil) async throws -> URL {
+    nonisolated func extractAudio(from videoURL: URL, duration: TimeInterval? = nil) async throws -> URL {
         let asset = AVURLAsset(url: videoURL)
         guard let exportSession = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
             throw TranscriptionError.audioExtractionFailed
@@ -67,7 +67,7 @@ extension SpeechTranscriptionService {
 
     // Fallback transcoder used when AVAudioFile streaming reads fail on extracted audio.
     // This path uses AVAssetReader/Writer to produce analyzer-compatible PCM directly.
-    func transcodeAudioWithAssetPipeline(from sourceURL: URL, to targetFormat: AVAudioFormat) async throws -> URL {
+    nonisolated func transcodeAudioWithAssetPipeline(from sourceURL: URL, to targetFormat: AVAudioFormat) async throws -> URL {
         let asset = AVURLAsset(url: sourceURL)
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard let audioTrack = tracks.first else {
@@ -149,7 +149,7 @@ extension SpeechTranscriptionService {
         return outputURL
     }
 
-    func convertAudio(_ sourceURL: URL, to targetFormat: AVAudioFormat) throws -> URL {
+    nonisolated func convertAudio(_ sourceURL: URL, to targetFormat: AVAudioFormat) throws -> URL {
         let inputFile = try AVAudioFile(forReading: sourceURL)
         // If the source already matches what the analyzer wants, skip conversion.
         if formatsMatch(inputFile.processingFormat, targetFormat) {
@@ -272,7 +272,7 @@ extension SpeechTranscriptionService {
         return destURL
     }
 
-    func formatsMatch(_ lhs: AVAudioFormat, _ rhs: AVAudioFormat) -> Bool {
+    nonisolated func formatsMatch(_ lhs: AVAudioFormat, _ rhs: AVAudioFormat) -> Bool {
         return lhs.sampleRate == rhs.sampleRate &&
             lhs.channelCount == rhs.channelCount &&
             lhs.commonFormat == rhs.commonFormat &&

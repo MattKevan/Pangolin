@@ -110,9 +110,7 @@ extension SpeechTranscriptionService {
             Logger.transcription.info("Analyzer input format for attempt \(attempt + 1): \(audioFormat)")
 
             let analyzer = SpeechAnalyzer(modules: [transcriber])
-            await MainActor.run {
-                self.speechAnalyzer = analyzer
-            }
+            speechAnalyzer = analyzer
 
             await setStatus("Preparing speech analyzer...")
             let prepareStart = Date()
@@ -171,7 +169,7 @@ extension SpeechTranscriptionService {
         throw lastError ?? TranscriptionError.analysisFailed("Transcription failed unexpectedly.")
     }
 
-    func collectFinalResults(from transcriber: SpeechTranscriber, videoID: UUID, locale: Locale) async throws -> TranscriptionOutput {
+    nonisolated func collectFinalResults(from transcriber: SpeechTranscriber, videoID: UUID, locale: Locale) async throws -> TranscriptionOutput {
         var segments: [TimedSegment] = []
         for try await result in transcriber.results {
             if Task.isCancelled {
@@ -212,7 +210,7 @@ extension SpeechTranscriptionService {
         return TranscriptionOutput(plainText: plainText, timedTranscript: timedTranscript)
     }
 
-    func timedWords(from text: AttributedString) -> [TimedWord] {
+    nonisolated func timedWords(from text: AttributedString) -> [TimedWord] {
         var words: [TimedWord] = []
         for run in text.runs {
             guard let runTimeRange = run.attributes[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] else {
@@ -234,13 +232,13 @@ extension SpeechTranscriptionService {
         }
     }
 
-    func seconds(from time: CMTime) -> TimeInterval {
+    nonisolated func seconds(from time: CMTime) -> TimeInterval {
         let value = CMTimeGetSeconds(time)
         guard value.isFinite else { return 0 }
         return max(0, value)
     }
 
-    static func proportionalWordTimingTokens(
+    nonisolated static func proportionalWordTimingTokens(
         text: String,
         startSeconds: TimeInterval,
         endSeconds: TimeInterval
@@ -283,7 +281,7 @@ extension SpeechTranscriptionService {
         return words
     }
 
-    func awaitResultsWithTimeout(_ task: Task<TranscriptionOutput, Error>, timeoutSeconds: TimeInterval, analyzer: SpeechAnalyzer) async throws -> TranscriptionOutput {
+    nonisolated func awaitResultsWithTimeout(_ task: Task<TranscriptionOutput, Error>, timeoutSeconds: TimeInterval, analyzer: SpeechAnalyzer) async throws -> TranscriptionOutput {
         try await withThrowingTaskGroup(of: TranscriptionOutput.self) { group in
             group.addTask {
                 return try await task.value
@@ -300,7 +298,7 @@ extension SpeechTranscriptionService {
         }
     }
 
-    func analyzeSequenceWithTimeout(analyzer: SpeechAnalyzer, audioFile: AVAudioFile, timeoutSeconds: TimeInterval) async throws -> CMTime? {
+    nonisolated func analyzeSequenceWithTimeout(analyzer: SpeechAnalyzer, audioFile: AVAudioFile, timeoutSeconds: TimeInterval) async throws -> CMTime? {
         try await withThrowingTaskGroup(of: CMTime?.self) { group in
             group.addTask {
                 return try await analyzer.analyzeSequence(from: audioFile)
@@ -317,14 +315,14 @@ extension SpeechTranscriptionService {
     }
 
     func cancelCurrentTranscription() async {
-        let analyzer = await MainActor.run { self.speechAnalyzer }
+        let analyzer = speechAnalyzer
         if let analyzer {
             await analyzer.cancelAndFinishNow()
         }
         await setErrorMessage("Transcription cancelled.")
     }
 
-    func mapTranslationError(
+    nonisolated func mapTranslationError(
         _ error: Error,
         sourceLanguage: Locale.Language,
         targetLanguage: Locale.Language
@@ -348,7 +346,7 @@ extension SpeechTranscriptionService {
         return TranscriptionError.translationFailed(error.localizedDescription)
     }
 
-    func detectLanguageFromText(_ text: String) -> Locale.Language {
+    nonisolated func detectLanguageFromText(_ text: String) -> Locale.Language {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
         guard let code = recognizer.dominantLanguage?.rawValue else {

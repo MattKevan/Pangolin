@@ -8,6 +8,7 @@ import Translation
 import FoundationModels
 
 
+@MainActor
 @Observable
 class SpeechTranscriptionService {
     var isTranscribing = false
@@ -23,11 +24,9 @@ class SpeechTranscriptionService {
     let analysisTimeoutMultiplier: Double = 3.0
     let maxAnalysisTimeoutSeconds: TimeInterval = 600
     @ObservationIgnored private var shouldPreferAssetPipelineTranscode = true
-    private let transcodePreferenceLock = NSLock()
 
     // Session cache: locales we’ve verified/installed during this app run
     @ObservationIgnored private var preparedLocales = Set<String>()
-    private let preparedLocalesLock = NSLock()
 
     // MARK: - Public API
 
@@ -175,6 +174,7 @@ class SpeechTranscriptionService {
                 return try libraryManager.textArtifacts.readTimedTranscript(from: timedTranscriptURL)
             }
 
+            await setStatus("Translating transcript...")
             let computationResult = try await runDetached(priority: .userInitiated) { [weak self] in
                 guard let self else {
                     throw TranscriptionError.translationFailed("Translation service unavailable.")
@@ -509,7 +509,15 @@ class SpeechTranscriptionService {
 
     @MainActor
     private func resolvedVideoURL(for video: Video) async throws -> URL {
-        try await video.getAccessibleFileURL(downloadIfNeeded: true)
+        // Pass the identifier rather than the managed object: `Video` is not
+        // Sendable, and handing it to the downloader crosses an isolation boundary.
+        guard let videoID = video.id else {
+            throw TranscriptionError.videoFileNotFound
+        }
+        return try await VideoFileManager.shared.getVideoFileURL(
+            forID: videoID,
+            downloadIfNeeded: true
+        )
     }
 
     private func localeKey(_ locale: Locale) -> String {
@@ -526,19 +534,17 @@ class SpeechTranscriptionService {
     }
 
     func getShouldPreferAssetPipelineTranscode() -> Bool {
-        transcodePreferenceLock.withLock { shouldPreferAssetPipelineTranscode }
+        shouldPreferAssetPipelineTranscode
     }
 
     func setShouldPreferAssetPipelineTranscode(_ value: Bool) {
-        transcodePreferenceLock.withLock {
-            shouldPreferAssetPipelineTranscode = value
-        }
+        shouldPreferAssetPipelineTranscode = value
     }
     
     // Ensure required assets are installed; download only if needed.
     func prepareModelIfNeeded(for locale: Locale) async throws {
         let key = localeKey(locale)
-        if preparedLocalesLock.withLock({ preparedLocales.contains(key) }) { return }
+        if preparedLocales.contains(key) { return }
         let recognitionTranscriber = transcriber(for: locale)
         do {
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [recognitionTranscriber]) {
@@ -546,7 +552,7 @@ class SpeechTranscriptionService {
                 try await request.downloadAndInstall()
             }
             // Mark prepared for this session (even if request was nil)
-            _ = preparedLocalesLock.withLock { preparedLocales.insert(key) }
+            preparedLocales.insert(key)
         } catch {
             throw TranscriptionError.assetInstallationFailed
         }

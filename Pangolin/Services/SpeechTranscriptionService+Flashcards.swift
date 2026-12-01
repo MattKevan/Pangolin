@@ -99,7 +99,7 @@ extension SpeechTranscriptionService {
         }
     }
 
-    func shouldPreferTranslationForAutoSource(transcriptLanguageIdentifier: String?) -> Bool {
+    nonisolated func shouldPreferTranslationForAutoSource(transcriptLanguageIdentifier: String?) -> Bool {
         guard let transcriptLanguageIdentifier,
               !transcriptLanguageIdentifier.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return false
@@ -113,7 +113,7 @@ extension SpeechTranscriptionService {
         return transcriptLanguageCode != systemLanguageCode
     }
 
-    func normalizedLanguageCode(from locale: Locale) -> String? {
+    nonisolated func normalizedLanguageCode(from locale: Locale) -> String? {
         let code = locale.language.languageCode?.identifier
             ?? locale.identifier.split(separator: "-").first.map(String.init)
             ?? locale.identifier.split(separator: "_").first.map(String.init)
@@ -163,7 +163,7 @@ extension SpeechTranscriptionService {
         return collected
     }
 
-    func flashcardBatches(
+    nonisolated func flashcardBatches(
         from entries: [FlashcardSourceEntry],
         maxCharactersPerBatch: Int
     ) -> [[FlashcardSourceEntry]] {
@@ -189,7 +189,7 @@ extension SpeechTranscriptionService {
         return batches
     }
 
-    func generateFlashcardCandidatesForBatch(
+    nonisolated func generateFlashcardCandidatesForBatch(
         _ batch: [FlashcardSourceEntry],
         desiredCount: Int,
         customPrompt: String?
@@ -202,7 +202,7 @@ extension SpeechTranscriptionService {
         )
     }
 
-    func generateFlashcardCandidatesForBatch(
+    nonisolated func generateFlashcardCandidatesForBatch(
         _ batch: [FlashcardSourceEntry],
         desiredCount: Int,
         customPrompt: String?,
@@ -294,7 +294,7 @@ extension SpeechTranscriptionService {
         return mapped
     }
 
-    func flashcardsInstructions(from customPrompt: String?) -> String {
+    nonisolated func flashcardsInstructions(from customPrompt: String?) -> String {
         let userPrompt = customPrompt?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let customSection = userPrompt.isEmpty
             ? "Prefer concise Q/A cards that emphasize key ideas and facts."
@@ -319,7 +319,7 @@ extension SpeechTranscriptionService {
         """
     }
 
-    func decodeFlashcardModelResponse(from responseText: String) throws -> FlashcardModelResponse {
+    nonisolated func decodeFlashcardModelResponse(from responseText: String) throws -> FlashcardModelResponse {
         let decoder = JSONDecoder()
         let candidates = flashcardJSONCandidates(from: responseText)
 
@@ -338,7 +338,7 @@ extension SpeechTranscriptionService {
         throw TranscriptionError.flashcardsGenerationFailed("Model returned an invalid flashcards format.")
     }
 
-    func flashcardJSONCandidates(from text: String) -> [String] {
+    nonisolated func flashcardJSONCandidates(from text: String) -> [String] {
         var candidates: [String] = []
         var seen = Set<String>()
 
@@ -365,7 +365,7 @@ extension SpeechTranscriptionService {
         return candidates
     }
 
-    func extractJSONCodeBlock(from text: String) -> String? {
+    nonisolated func extractJSONCodeBlock(from text: String) -> String? {
         guard let openFenceRange = text.range(of: "```json") ?? text.range(of: "```"),
               let closeFenceRange = text.range(of: "```", range: openFenceRange.upperBound..<text.endIndex) else {
             return nil
@@ -374,7 +374,7 @@ extension SpeechTranscriptionService {
         return String(body)
     }
 
-    func extractAllJSONObjectStrings(from text: String) -> [String] {
+    nonisolated func extractAllJSONObjectStrings(from text: String) -> [String] {
         var objects: [String] = []
         var depth = 0
         var inString = false

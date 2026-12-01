@@ -97,7 +97,7 @@ extension SpeechTranscriptionService {
         throw TranscriptionError.noSpeechDetected
     }
 
-    func languageProbeResult(
+    nonisolated func languageProbeResult(
         from text: String,
         probeLocale: Locale,
         supportedLocaleIDs: Set<String>
@@ -130,7 +130,7 @@ extension SpeechTranscriptionService {
         )
     }
 
-    func containsRecognizableSpeech(_ text: String) -> Bool {
+    nonisolated func containsRecognizableSpeech(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
 

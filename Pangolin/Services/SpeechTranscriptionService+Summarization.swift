@@ -7,12 +7,12 @@ import SwiftUI
 extension SpeechTranscriptionService {
     // MARK: - Chunked summarization helpers
 
-    func estimateTokens(for text: String) -> Int {
+    nonisolated func estimateTokens(for text: String) -> Int {
         let length = text.utf8.count
         return max(1, length / 4)
     }
     
-    func splitTextIntoChunksByBudget(_ text: String, targetTokens: Int, hardLimit: Int) -> [String] {
+    nonisolated func splitTextIntoChunksByBudget(_ text: String, targetTokens: Int, hardLimit: Int) -> [String] {
         guard !text.isEmpty else { return [] }
         
         // Split by paragraph blocks
@@ -99,7 +99,7 @@ extension SpeechTranscriptionService {
         return safe
     }
     
-    func splitIntoSentences(_ text: String) -> [String] {
+    nonisolated func splitIntoSentences(_ text: String) -> [String] {
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = text
         var sentences: [String] = []
@@ -111,7 +111,7 @@ extension SpeechTranscriptionService {
         return sentences
     }
     
-    func summarizeChunk(_ chunk: String, customPrompt: String?) async throws -> String {
+    nonisolated func summarizeChunk(_ chunk: String, customPrompt: String?) async throws -> String {
         let instructionsText = summaryInstructions(from: customPrompt)
         let instructions = Instructions("""
         You are an expert summarizer. Follow these rules:
@@ -135,7 +135,7 @@ extension SpeechTranscriptionService {
         )
     }
     
-    func reduceSummaries(_ summaries: [String], customPrompt: String?) async throws -> String {
+    nonisolated func reduceSummaries(_ summaries: [String], customPrompt: String?) async throws -> String {
         let instructionsText = summaryInstructions(from: customPrompt)
         let instructions = Instructions("""
         You are an expert at synthesizing multiple summaries into a cohesive, non-redundant final summary.
@@ -159,7 +159,7 @@ extension SpeechTranscriptionService {
         )
     }
 
-    func summaryInstructions(from customPrompt: String?) -> String {
+    nonisolated func summaryInstructions(from customPrompt: String?) -> String {
         let trimmed = (customPrompt ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return "Summarize the content clearly with headings and bullet points."
@@ -167,7 +167,7 @@ extension SpeechTranscriptionService {
         return trimmed
     }
 
-    func respondWithFreshLanguageModelSession(
+    nonisolated func respondWithFreshLanguageModelSession(
         prompt: String,
         instructions: Instructions,
         maxAttempts: Int = 3
@@ -194,7 +194,7 @@ extension SpeechTranscriptionService {
         throw lastError ?? TranscriptionError.summarizationFailed("Language model request failed unexpectedly.")
     }
 
-    func isLanguageModelInitializationReuseError(_ error: Error) -> Bool {
+    nonisolated func isLanguageModelInitializationReuseError(_ error: Error) -> Bool {
         let lowercasedDescription = error.localizedDescription.lowercased()
         let lowercasedDebugDescription = String(describing: error).lowercased()
         let combined = "\(lowercasedDescription) \(lowercasedDebugDescription)"
@@ -204,7 +204,7 @@ extension SpeechTranscriptionService {
             || (combined.contains("reuse") && combined.contains("initialization failure"))
     }
 
-    func isLanguageModelContextWindowExceededError(_ error: Error) -> Bool {
+    nonisolated func isLanguageModelContextWindowExceededError(_ error: Error) -> Bool {
         let lowercasedDescription = error.localizedDescription.lowercased()
         let lowercasedDebugDescription = String(describing: error).lowercased()
         let combined = "\(lowercasedDescription) \(lowercasedDebugDescription)"
@@ -223,47 +223,37 @@ extension SpeechTranscriptionService {
     /// when another flow is already running, so a caller that loses the race can
     /// never be mistaken for one that ran to completion.
     func claimFlow(_ kind: TranscriptionFlowKind) async throws {
-        try await MainActor.run {
-            guard TranscriptionFlowClaimPolicy.canClaim(activeFlow: activeFlow) else {
-                throw TranscriptionError.flowAlreadyActive(kind)
-            }
-            activeFlow = kind
-            isTranscribing = true
-            isSummarizing = kind == .summarization
+        guard TranscriptionFlowClaimPolicy.canClaim(activeFlow: activeFlow) else {
+            throw TranscriptionError.flowAlreadyActive(kind)
         }
+        activeFlow = kind
+        isTranscribing = true
+        isSummarizing = kind == .summarization
     }
 
     /// Releases the flow claim only if this kind still owns it, so a stale
     /// release can never clear a newer flow's state.
     func releaseFlow(_ kind: TranscriptionFlowKind) async {
-        await MainActor.run {
-            activeFlow = TranscriptionFlowClaimPolicy.release(activeFlow: activeFlow, for: kind)
-            if activeFlow == nil {
-                isTranscribing = false
-                isSummarizing = false
-            }
+        activeFlow = TranscriptionFlowClaimPolicy.release(activeFlow: activeFlow, for: kind)
+        if activeFlow == nil {
+            isTranscribing = false
+            isSummarizing = false
         }
     }
 
     func setProgress(_ value: Double) async {
-        await MainActor.run {
-            self.progress = value
-        }
+        progress = value
     }
 
     func setStatus(_ message: String) async {
-        await MainActor.run {
-            self.statusMessage = message
-        }
+        statusMessage = message
     }
 
     func setErrorMessage(_ message: String?) async {
-        await MainActor.run {
-            self.errorMessage = message
-        }
+        errorMessage = message
     }
 
-    func userVisibleMessage(for error: Error) -> String {
+    nonisolated func userVisibleMessage(for error: Error) -> String {
         if isLanguageModelInitializationReuseError(error) {
             return "Apple Intelligence failed to initialize this request. Please try again."
         }
@@ -288,7 +278,7 @@ extension SpeechTranscriptionService {
     }
 
     func getProgressOnMain() async -> Double {
-        await MainActor.run { progress }
+        progress
     }
 }
 
